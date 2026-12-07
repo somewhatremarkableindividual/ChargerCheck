@@ -1,0 +1,1903 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>River Oaks chargers</title>
+<meta name="description" content="Live status of the ChargePoint chargers at VTA River Oaks, 3331 N 1st St, San Jose. Checks every 30 seconds.">
+<meta name="theme-color" content="#111214">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" id="favicon" href="icon-192.png">
+<style>
+/* Shell: preview bar + settings dialog. Themed by html[data-theme] (set from the active layout). */
+html[data-theme="dark"] { --cpw-bg: #17181b; --cpw-fg: #f1f1ef; --cpw-mute: #a9aaa6; --cpw-line: #34363b; --cpw-btn: #25272b; --cpw-acc: #f2c230; --cpw-acc-fg: #151515; color-scheme: dark; }
+html[data-theme="light"] { --cpw-bg: #fbfaf7; --cpw-fg: #1d1d1b; --cpw-mute: #5d5d58; --cpw-line: #d9d6cf; --cpw-btn: #eeebe4; --cpw-acc: #1d1d1b; --cpw-acc-fg: #fbfaf7; color-scheme: light; }
+
+.cpw-preview-bar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 8px 14px; background: repeating-linear-gradient(135deg, #f2c230 0 14px, #e7b51c 14px 28px);
+  color: #151515; font: 600 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.cpw-preview-bar[hidden] { display: none; }
+.cpw-preview-bar button { font: inherit; border: 2px solid #151515; background: #151515; color: #f2c230; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+
+.cpw-dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  padding: 0; border: 1px solid var(--cpw-line); border-radius: 14px;
+  background: var(--cpw-bg); color: var(--cpw-fg);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45);
+}
+.cpw-dialog::backdrop { background: rgba(0,0,0,.55); }
+.cpw-dialog-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; background: var(--cpw-bg); border-bottom: 1px solid var(--cpw-line); margin: 0;
+}
+.cpw-dialog h2 { margin: 0; font-size: 19px; }
+.cpw-dialog h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--cpw-mute); }
+.cpw-dialog-body { padding: 4px 18px 18px; }
+.cpw-dialog section { padding: 16px 0; border-bottom: 1px solid var(--cpw-line); }
+.cpw-dialog section:last-child { border-bottom: 0; }
+.cpw-note { margin: 8px 0 0; color: var(--cpw-mute); font-size: 14px; }
+.cpw-note:empty { display: none; }
+.cpw-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cpw-btn {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--cpw-fg); background: var(--cpw-btn);
+  border: 1px solid var(--cpw-line); border-radius: 8px; padding: 8px 12px; min-height: 40px; cursor: pointer;
+}
+.cpw-btn[aria-pressed="true"] { background: var(--cpw-acc); color: var(--cpw-acc-fg); border-color: var(--cpw-acc); }
+.cpw-btn:focus-visible, .cpw-choice:focus-within, .cpw-switch-row:focus-within { outline: 3px solid var(--cpw-acc); outline-offset: 2px; }
+
+.cpw-choices { display: grid; gap: 8px; }
+.cpw-choice {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start;
+  padding: 12px; border: 1px solid var(--cpw-line); border-radius: 10px; cursor: pointer;
+}
+.cpw-choice input { margin: 3px 0 0; width: 18px; height: 18px; accent-color: var(--cpw-acc); }
+.cpw-choice b { display: block; }
+.cpw-choice small { display: block; color: var(--cpw-mute); font-size: 13.5px; }
+.cpw-choice:has(input:checked) { border-color: var(--cpw-fg); border-width: 2px; padding: 11px; }
+
+.cpw-switch-row { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 8px 0; cursor: pointer; border-radius: 8px; }
+.cpw-switch-row input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cpw-acc); }
+.cpw-switch-row small { display: block; color: var(--cpw-mute); font-size: 13.5px; }
+
+/* ---- layout: signal ---- */
+/* Big Signal — every selector scoped under body.lay-signal */
+body.lay-signal {
+  --sg-asphalt: #0D0E0C; --sg-housing: #1A1B18; --sg-rule: #2B2E29; --sg-ink: #EDEDE6; --sg-dim: #A2A59B;
+  --sg-go: #27E39B; --sg-go-ink: #04150D; --sg-go-dim: #0E3B27; --sg-stop: #FF5A43; --sg-amber: #FFB21E;
+  --sg-off-red: #3B1C17; --sg-off-amber: #3A2D13; --sg-off-green: #11331F; --sg-amber-bg: #1F1A0E;
+  /* Signage faces: DIN (macOS/iOS), Bahnschrift (Windows), Roboto Condensed (Android) */
+  --sg-sign: "DIN Condensed", "Bahnschrift", "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --sg-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  margin: 0; background: var(--sg-asphalt); color: var(--sg-ink); font: 16px/1.4 var(--sg-ui);
+}
+body.lay-signal .sg, body.lay-signal .sg *, body.lay-signal .sg *::before, body.lay-signal .sg *::after { box-sizing: border-box; }
+body.lay-signal .sg :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+body.lay-signal .sg-events:focus { outline: none; }
+body.lay-signal .sg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Hero ---------- */
+body.lay-signal .sg-hero {
+  --field: var(--sg-asphalt); --fg: var(--sg-ink); --fg2: var(--sg-dim); --head: var(--sg-stop); --hr: var(--sg-rule);
+  min-height: 100vh; min-height: 100svh;
+  display: grid; grid-template-rows: auto 1fr auto;
+  background: var(--field); color: var(--fg);
+  transition: background-color .25s;
+}
+body.lay-signal .sg[data-signal="go"] .sg-hero { --field: var(--sg-go); --fg: var(--sg-go-ink); --fg2: var(--sg-go-dim); --head: var(--sg-go-ink); --hr: #17A673; }
+body.lay-signal .sg[data-signal="caution"] .sg-hero { --head: var(--sg-amber); }
+body.lay-signal .sg[data-signal="wait"] .sg-hero { --head: var(--sg-ink); }
+
+body.lay-signal .sg-bar {
+  display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between;
+  padding: 14px clamp(16px, 4vw, 56px); border-bottom: 1px solid var(--hr);
+}
+body.lay-signal .sg-site { min-width: 0; }
+body.lay-signal .sg-site strong { display: block; font: 700 24px/1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .04em; }
+body.lay-signal .sg-site span { font-size: 13px; color: var(--fg2); }
+body.lay-signal .sg-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+body.lay-signal .sg-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+body.lay-signal .sg-note { flex-basis: 100%; font-size: 12px; color: var(--fg2); padding-left: 4px; }
+
+body.lay-signal .sg-toggle {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px;
+  background: none; color: inherit; border: 2px solid currentColor; border-radius: 999px;
+  padding: 8px 16px 8px 10px; font: 600 14px/1.1 var(--sg-ui); text-align: left;
+}
+body.lay-signal .sg-toggle-sm { min-height: 40px; padding: 6px 12px 6px 8px; font-size: 13px; border-width: 1px; }
+body.lay-signal .sg-sw { width: 32px; height: 18px; border: 2px solid currentColor; border-radius: 9px; position: relative; flex: none; }
+body.lay-signal .sg-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: currentColor; transition: transform .15s; }
+body.lay-signal .sg-toggle-sm .sg-sw { width: 26px; height: 15px; }
+body.lay-signal .sg-toggle-sm .sg-sw::after { width: 7px; height: 7px; }
+body.lay-signal .sg-toggle[aria-pressed="true"] .sg-sw { background: currentColor; }
+body.lay-signal .sg-toggle[aria-pressed="true"] .sg-sw::after { transform: translateX(14px); background: var(--field); }
+body.lay-signal .sg-toggle-sm[aria-pressed="true"] .sg-sw::after { transform: translateX(11px); }
+
+body.lay-signal .sg-btn {
+  min-height: 44px; padding: 8px 16px; cursor: pointer;
+  background: none; color: inherit; border: 2px solid currentColor; border-radius: 8px;
+  font: 600 15px/1 var(--sg-ui);
+}
+body.lay-signal .sg-btn:hover, body.lay-signal .sg-toggle:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+body.lay-signal .sg-signal {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center;
+  gap: clamp(20px, 4vw, 64px); padding: clamp(20px, 4vh, 48px) clamp(16px, 4vw, 56px);
+}
+body.lay-signal .sg-housing {
+  --lamp: clamp(64px, 8.5vw, 116px);
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: var(--sg-housing); border: 1px solid #34372F; border-radius: 30px;
+}
+body.lay-signal .sg-lamp { position: relative; width: var(--lamp); height: var(--lamp); display: grid; place-items: center; }
+body.lay-signal .sg-lamp[data-l="stop"]    { --on: var(--sg-stop);  --off: var(--sg-off-red); }
+body.lay-signal .sg-lamp[data-l="caution"] { --on: var(--sg-amber); --off: var(--sg-off-amber); }
+body.lay-signal .sg-lamp[data-l="go"]      { --on: var(--sg-go);    --off: var(--sg-off-green); }
+body.lay-signal .sg-lamp i { width: 76%; height: 76%; border-radius: 50%; background: var(--off); }
+body.lay-signal .sg-lamp.sg-lit i { background: var(--on); box-shadow: 0 0 calc(var(--lamp) * .3) var(--on); }
+body.lay-signal .sg-lamp svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); visibility: hidden; }
+body.lay-signal .sg-lamp.sg-timer svg, body.lay-signal .sg-lamp.sg-mb svg { visibility: visible; }
+body.lay-signal .sg-track { fill: none; stroke: #34372F; stroke-width: 4; }
+body.lay-signal .sg-prog { fill: none; stroke: var(--sg-ink); stroke-width: 4; stroke-dasharray: 100; stroke-linecap: round; }
+/* Maybe free: steady amber with a dotted amber ring (no countdown) */
+body.lay-signal .sg-lamp.sg-mb i { box-shadow: 0 0 calc(var(--lamp) * .15) var(--on); }
+body.lay-signal .sg-lamp.sg-mb .sg-prog { display: none; }
+body.lay-signal .sg-lamp.sg-mb .sg-track { stroke: var(--sg-amber); stroke-width: 5; stroke-dasharray: 2 7; stroke-linecap: round; }
+/* Status unknown: flashing amber with the solid countdown ring */
+body.lay-signal .sg[data-signal="caution"] .sg-lamp.sg-timer i { animation: sg-blink 1.2s steps(1) infinite; }
+@keyframes sg-blink { 50% { background: var(--off); box-shadow: none; } }
+
+body.lay-signal .sg-verdict { min-width: 0; }
+body.lay-signal .sg-headline {
+  margin: 0; color: var(--head); overflow-wrap: normal;
+  font: 700 clamp(48px, min(17vw, 22vh), 210px)/.86 var(--sg-sign); font-stretch: condensed;
+  text-transform: uppercase; letter-spacing: .005em;
+}
+body.lay-signal .sg-where { margin-top: clamp(16px, 2.5vh, 28px); display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; font-size: clamp(17px, 1.6vw, 22px); }
+body.lay-signal .sg-where:empty { display: none; }
+body.lay-signal .sg-tag { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--sg-go-ink); color: var(--sg-ink); padding: 10px 18px 12px; border-radius: 6px; }
+body.lay-signal .sg-tn { font: 700 clamp(26px, 3vw, 40px)/1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .02em; }
+body.lay-signal .sg-tp { font-size: 14px; color: var(--sg-dim); }
+body.lay-signal .sg-more-free { align-self: center; font-weight: 600; }
+
+body.lay-signal .sg-err { margin: clamp(14px, 2.2vh, 24px) 0 0; max-width: 60ch; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; }
+body.lay-signal .sg-maybe {
+  margin-top: clamp(14px, 2.2vh, 24px); max-width: 62ch; padding: 10px 16px 12px;
+  border-left: 6px solid var(--sg-amber); border-radius: 0 6px 6px 0; background: var(--sg-amber-bg); color: var(--sg-ink);
+}
+body.lay-signal .sg-maybe[hidden] { display: none; }
+body.lay-signal .sg-maybe-h { margin: 0; color: var(--sg-amber); font: 700 clamp(24px, 2.8vw, 36px)/1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .03em; }
+body.lay-signal .sg-maybe ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: clamp(16px, 1.4vw, 19px); font-weight: 600; }
+body.lay-signal .sg-maybe p:last-child { margin: 6px 0 0; font-size: 14px; color: var(--sg-dim); }
+
+body.lay-signal .sg-next-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: clamp(14px, 2.5vh, 26px); }
+body.lay-signal .sg-next {
+  margin: 0; min-width: 9ch;
+  font: 700 clamp(22px, 3.2vw, 44px)/1.05 var(--sg-sign); font-stretch: condensed;
+  text-transform: uppercase; letter-spacing: .03em; font-variant-numeric: tabular-nums;
+}
+body.lay-signal .sg-next:empty { display: none; }
+body.lay-signal .sg-meta { margin: 10px 0 0; color: var(--fg2); font-size: clamp(15px, 1.3vw, 18px); font-variant-numeric: tabular-nums; }
+
+body.lay-signal .sg-rail {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px;
+  padding: 14px clamp(16px, 4vw, 56px); border-top: 1px solid var(--hr);
+  font-size: 14px; color: var(--fg2); font-variant-numeric: tabular-nums;
+}
+body.lay-signal .sg-jump { display: flex; gap: 20px; }
+body.lay-signal .sg-rail a { color: var(--fg); font-weight: 600; display: inline-flex; align-items: center; min-height: 40px; }
+
+/* ---------- Stations + Activity (below the fold) ---------- */
+body.lay-signal .sg-stations, body.lay-signal .sg-activity { max-width: 1280px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(16px, 4vw, 56px) 40px; }
+body.lay-signal .sg-activity { padding-bottom: 72px; }
+body.lay-signal .sg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; border-bottom: 2px solid var(--sg-ink); padding-bottom: 10px; }
+body.lay-signal .sg-head h2 { margin: 0; font: 700 34px/1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .03em; }
+body.lay-signal .sg-head p { margin: 0; color: var(--sg-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+body.lay-signal .sg-stale-note { margin: 16px 0 0; padding: 10px 14px; border-left: 4px solid var(--sg-amber); background: var(--sg-amber-bg); }
+body.lay-signal .sg-stale-note[hidden] { display: none; }
+body.lay-signal .sg-stale-note b { color: var(--sg-amber); text-transform: uppercase; letter-spacing: .08em; margin-right: 8px; }
+
+body.lay-signal .sg-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+body.lay-signal .sg-table th { text-align: left; font: 700 11px/1 var(--sg-ui); text-transform: uppercase; letter-spacing: .1em; color: var(--sg-dim); padding: 14px 10px 10px; border-bottom: 1px solid var(--sg-rule); }
+body.lay-signal .sg-table td { padding: 12px 10px; border-bottom: 1px solid var(--sg-rule); vertical-align: middle; }
+body.lay-signal .sg-table .sg-fr { text-align: right; }
+body.lay-signal .sg-table td.sg-no { width: 1%; font: 700 30px/1 var(--sg-sign); color: var(--sg-dim); font-variant-numeric: tabular-nums; }
+body.lay-signal .sg-nm { font: 700 22px/1.1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .02em; }
+body.lay-signal .sg-fee { display: inline-block; margin-left: 8px; padding: 2px 6px; border: 1px solid var(--sg-dim); border-radius: 3px; font: 700 10px/1.2 var(--sg-ui); text-transform: uppercase; letter-spacing: .08em; vertical-align: 3px; }
+body.lay-signal .sg-ad { display: block; color: var(--sg-dim); font-size: 13px; }
+body.lay-signal .sg-table td.sg-fr { width: 1%; white-space: nowrap; font: 700 24px/1 var(--sg-sign); font-variant-numeric: tabular-nums; }
+body.lay-signal .sg-of { color: var(--sg-dim); }
+body.lay-signal .sg-table td.sg-empty { color: var(--sg-dim); padding: 20px 10px; }
+body.lay-signal .sg-row.sg-has-free td.sg-no, body.lay-signal .sg-row.sg-has-free td.sg-fr { color: var(--sg-go); }
+body.lay-signal .sg-row.sg-has-free td:first-child { box-shadow: inset 4px 0 var(--sg-go); }
+body.lay-signal .sg-row.sg-has-maybe:not(.sg-has-free) td:first-child { box-shadow: inset 4px 0 var(--sg-amber); }
+
+body.lay-signal .sg-ports { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+body.lay-signal .sg-chip { display: inline-flex; align-items: flex-start; gap: 8px; max-width: 100%; padding: 6px 10px 6px 8px; border: 1px solid var(--sg-rule); border-radius: 4px; font-size: 14px; line-height: 1.25; }
+body.lay-signal .sg-ct { display: flex; flex-direction: column; min-width: 0; }
+body.lay-signal .sg-chip b { font: 700 15px/1 var(--sg-sign); color: var(--sg-dim); margin-right: 6px; }
+body.lay-signal .sg-chip small { font-size: 12.5px; color: var(--sg-dim); }
+body.lay-signal .sg-g { width: 12px; height: 12px; flex: none; position: relative; margin-top: 2px; }
+body.lay-signal .sg-chip.k-free { border-color: var(--sg-go); color: var(--sg-go); font-weight: 700; }
+body.lay-signal .sg-chip.k-free b { color: var(--sg-go); }
+body.lay-signal .sg-chip.k-free .sg-g { background: var(--sg-go); border-radius: 50%; }
+body.lay-signal .sg-chip.k-in_use .sg-g { background: var(--sg-ink); }
+body.lay-signal .sg-chip.k-unknown, body.lay-signal .sg-chip.k-broken { color: var(--sg-dim); }
+body.lay-signal .sg-chip.k-unknown .sg-g { border: 2px dotted var(--sg-dim); border-radius: 50%; }
+body.lay-signal .sg-chip.k-broken .sg-g { border: 2px solid var(--sg-dim); }
+body.lay-signal .sg-chip.k-broken .sg-g::after { content: ""; position: absolute; left: 3px; top: -3px; width: 2px; height: 14px; background: var(--sg-dim); transform: rotate(45deg); }
+body.lay-signal .sg-chip.k-maybe { border-color: var(--sg-amber); color: var(--sg-ink); }
+body.lay-signal .sg-chip.k-maybe .sg-g { border: 2px dashed var(--sg-amber); }
+body.lay-signal .sg-mbm { font-style: normal; font: 700 11px/1 var(--sg-ui); color: var(--sg-amber); text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; padding: 2px 5px; border: 1px solid var(--sg-amber); border-radius: 3px; vertical-align: 1px; white-space: nowrap; }
+/* Stale data must not look like a live "free" signal */
+body.lay-signal .sg.sg-stale .sg-chip.k-free, body.lay-signal .sg.sg-stale .sg-chip.k-free b { border-color: var(--sg-rule); color: var(--sg-ink); font-weight: 400; }
+body.lay-signal .sg.sg-stale .sg-chip.k-free .sg-g { background: none; border: 2px solid var(--sg-ink); }
+body.lay-signal .sg.sg-stale .sg-row.sg-has-free td.sg-no, body.lay-signal .sg.sg-stale .sg-row.sg-has-free td.sg-fr { color: var(--sg-dim); }
+body.lay-signal .sg.sg-stale .sg-row td:first-child { box-shadow: none; }
+
+body.lay-signal .sg-events { list-style: none; margin: 0; padding: 0; }
+body.lay-signal .sg-ev {
+  display: grid; grid-template-columns: 6.5em 7.5em minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; align-items: baseline;
+  padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--sg-rule); box-shadow: inset 4px 0 var(--sg-rule);
+}
+body.lay-signal .sg-ev time { color: var(--sg-dim); font-variant-numeric: tabular-nums; }
+body.lay-signal .sg-ev-k { font: 700 12px/1.2 var(--sg-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--sg-dim); }
+body.lay-signal .sg-ev-w { font: 700 19px/1.1 var(--sg-sign); font-stretch: condensed; text-transform: uppercase; letter-spacing: .02em; }
+body.lay-signal .sg-ev-note { grid-column: 3 / -1; font-size: 13.5px; color: var(--sg-dim); }
+body.lay-signal .sg-ev.k-free { box-shadow: inset 4px 0 var(--sg-go); }
+body.lay-signal .sg-ev.k-free .sg-ev-k, body.lay-signal .sg-ev.k-free .sg-ev-s { color: var(--sg-go); font-weight: 700; }
+body.lay-signal .sg-ev.k-maybe { box-shadow: inset 4px 0 var(--sg-amber); }
+body.lay-signal .sg-ev.k-maybe .sg-ev-k, body.lay-signal .sg-ev.k-maybe .sg-ev-s { color: var(--sg-amber); font-weight: 700; }
+body.lay-signal .sg-ev-empty { padding: 18px 0; color: var(--sg-dim); }
+body.lay-signal .sg-more { margin-top: 16px; }
+body.lay-signal .sg-more[hidden] { display: none; }
+
+/* ---------- Phone ---------- */
+@media (max-width: 700px) {
+  body.lay-signal .sg-signal { grid-template-columns: minmax(0, 1fr); }
+  body.lay-signal .sg-housing { --lamp: 54px; flex-direction: row; justify-self: start; padding: 10px 14px; border-radius: 999px; }
+  body.lay-signal .sg-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  body.lay-signal .sg-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 0 12px 8px; border-bottom: 1px solid var(--sg-rule); }
+  body.lay-signal .sg-table tbody td { padding: 0; border: 0; }
+  body.lay-signal .sg-table td.sg-pc { grid-column: 2 / -1; padding-top: 8px; }
+  body.lay-signal .sg-table td.sg-empty { grid-column: 1 / -1; padding: 8px 0; }
+  body.lay-signal .sg-row.sg-has-free td:first-child, body.lay-signal .sg-row.sg-has-maybe td:first-child { box-shadow: none; }
+  body.lay-signal .sg-row.sg-has-free { box-shadow: inset 4px 0 var(--sg-go); }
+  body.lay-signal .sg-row.sg-has-maybe:not(.sg-has-free) { box-shadow: inset 4px 0 var(--sg-amber); }
+  body.lay-signal .sg.sg-stale .sg-row { box-shadow: none; }
+  body.lay-signal .sg-ev { grid-template-columns: auto minmax(0, 1fr); }
+  body.lay-signal .sg-ev-w, body.lay-signal .sg-ev-s, body.lay-signal .sg-ev-note { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.lay-signal .sg-hero, body.lay-signal .sg-sw::after { transition: none; }
+  body.lay-signal .sg[data-signal="caution"] .sg-lamp.sg-timer i { animation: none; }
+}
+
+/* ---- layout: glance ---- */
+/* Glance Board — calm paper-and-ink. Every selector scoped under body.lay-glance. */
+body.lay-glance {
+  --gl-paper: #F4F2EC; --gl-card: #FFFFFF; --gl-line: #D9D4C7; --gl-ink: #1C2320; --gl-muted: #57605B;
+  --gl-go: #0B6B43; --gl-go-tint: #E8F3EC; --gl-busy: #E4E8E5; --gl-off: #8F3B1B;
+  --gl-stone: #E7E2D6; --gl-warn: #F3DFA2; --gl-warn-ink: #3A2C00;
+  --gl-amber: #FBEBC0; --gl-amber-line: #A87A0A; --gl-amber-ink: #4A3500;
+  --gl-sans: "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Ubuntu, Cantarell, "Noto Sans", Roboto, sans-serif;
+  --gl-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+  margin: 0; background: var(--gl-paper); color: var(--gl-ink);
+  font: 15px/1.45 var(--gl-sans); -webkit-font-smoothing: antialiased;
+}
+body.lay-glance .gl-wrap, body.lay-glance .gl-wrap *, body.lay-glance .gl-wrap *::before, body.lay-glance .gl-wrap *::after { box-sizing: border-box; }
+body.lay-glance .gl-wrap :is(h1, h2, h3, p, ul, ol) { margin: 0; }
+body.lay-glance .gl-wrap { max-width: 1440px; margin: 0 auto; padding: 18px 24px 48px; }
+body.lay-glance .gl-wrap :focus-visible { outline: 3px solid var(--gl-ink); outline-offset: 2px; }
+body.lay-glance .gl-wrap .v-free :focus-visible { outline-color: #fff; }
+
+/* buttons: >= 44 px tap targets */
+body.lay-glance .gl-btn {
+  font: inherit; font-size: .9rem; font-weight: 650; min-height: 44px; padding: 0 16px; border-radius: 9px;
+  border: 1.5px solid var(--gl-ink); background: var(--gl-card); color: var(--gl-ink); cursor: pointer;
+}
+body.lay-glance .gl-btn:hover { background: var(--gl-paper); }
+body.lay-glance .gl-btn[hidden] { display: none; }
+
+/* masthead */
+body.lay-glance .gl-mast { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; flex-wrap: wrap; margin-bottom: 14px; }
+body.lay-glance .gl-brand b { font-weight: 700; }
+body.lay-glance .gl-brand span { color: var(--gl-muted); font-size: .85rem; margin-left: 8px; }
+body.lay-glance .gl-tools { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+body.lay-glance .gl-alert { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .88rem; cursor: pointer; }
+body.lay-glance .gl-alert input { accent-color: var(--gl-go); width: 20px; height: 20px; margin: 0; }
+body.lay-glance .gl-hint, body.lay-glance .gl-stale {
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; border: 1.5px dashed var(--gl-warn-ink);
+  background: #FBF3DA; color: var(--gl-warn-ink); font-size: .9rem;
+}
+body.lay-glance .gl-wrap [hidden] { display: none; }
+
+/* verdict banner: the one thing to read. No decorative shadow or absolute bar. */
+body.lay-glance .gl-verdict { border-radius: 14px; overflow: hidden; background: var(--gl-stone); color: var(--gl-ink); }
+body.lay-glance .gl-verdict.v-free { background: var(--gl-go); color: #fff; }
+body.lay-glance .gl-verdict.v-error {
+  background: var(--gl-warn) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M-2 16L16 -2' stroke='%233A2C00' stroke-opacity='.07' stroke-width='5'/%3E%3C/svg%3E");
+  color: var(--gl-warn-ink);
+}
+body.lay-glance .gl-vtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 40px; align-items: end; padding: 28px 32px 30px; }
+body.lay-glance .gl-vh {
+  margin: 0 0 10px; display: flex; align-items: center; gap: .32em;
+  font-size: clamp(1.9rem, 1rem + 4vw, 4.25rem); line-height: 1.05; font-weight: 800; letter-spacing: -.02em;
+}
+body.lay-glance .gl-vtext { min-width: 0; overflow-wrap: anywhere; }
+body.lay-glance .v-free .gl-vh { letter-spacing: .01em; }
+body.lay-glance .gl-vh::before { content: ""; flex: none; width: .6em; height: .6em; border-radius: 50%; }
+body.lay-glance .v-free .gl-vh::before { background: #fff; }
+body.lay-glance .v-none .gl-vh::before { border: .1em solid currentColor; }
+body.lay-glance .v-loading .gl-vh::before { border: .1em dashed currentColor; }
+body.lay-glance .v-error .gl-vh::before {
+  content: "!"; display: grid; place-items: center; border-radius: .1em; background: var(--gl-warn-ink); color: var(--gl-warn);
+  font-size: .5em; width: 1.2em; height: 1.2em;
+}
+body.lay-glance .gl-counts { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+body.lay-glance .gl-where { margin-top: 4px; font-size: 1rem; }
+body.lay-glance .gl-where:empty { display: none; }
+body.lay-glance .gl-clock { display: grid; justify-items: end; gap: 2px; text-align: right; font-size: .9rem; font-variant-numeric: tabular-nums; }
+body.lay-glance .v-free .gl-clock { color: #DDEFE5; }
+body.lay-glance .gl-clock .gl-btn { margin-top: 8px; }
+body.lay-glance .v-free .gl-btn { border-color: #fff; }
+
+/* Maybe free: amber strip inside the banner, full width, never the AVAILABLE header */
+body.lay-glance .gl-maybe { background: var(--gl-amber); color: var(--gl-amber-ink); border-top: 2px solid var(--gl-amber-line); padding: 12px 32px 14px; }
+body.lay-glance .gl-mhead { font-size: .88rem; }
+body.lay-glance .gl-mlist { list-style: none; padding: 0; margin-top: 6px; display: grid; gap: 2px; font-size: 1rem; }
+body.lay-glance .gl-mb {
+  display: inline-block; padding: 2px 7px; border-radius: 5px; border: 1.5px solid var(--gl-amber-line);
+  background: var(--gl-amber); color: var(--gl-amber-ink);
+  font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap;
+}
+
+/* layout: Activity is a side column on wide screens, below the stations otherwise */
+body.lay-glance .gl-body { display: grid; gap: 24px; margin-top: 28px; }
+@media (min-width: 1100px) {
+  body.lay-glance .gl-body { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+}
+
+/* section header + legend */
+body.lay-glance .gl-sec { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 24px; margin: 0 0 12px; }
+body.lay-glance .gl-sec h2, body.lay-glance .gl-act h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; color: var(--gl-muted); }
+body.lay-glance .gl-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; list-style: none; font-size: .85rem; }
+body.lay-glance .gl-legend li { display: flex; align-items: center; gap: 8px; }
+body.lay-glance .gl-legend .gl-pill { min-height: 26px; font-size: .78rem; padding: 2px 10px; }
+body.lay-glance .gl-d { color: var(--gl-muted); }
+
+/* port pills: fill + marker shape + word, never colour alone. Text wraps instead of truncating. */
+body.lay-glance .gl-pill {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 32px; padding: 4px 12px;
+  border-radius: 999px; border: 1.5px solid transparent; font-size: .84rem; font-weight: 650; line-height: 1.2;
+}
+body.lay-glance .k-free { background: var(--gl-go); border-color: var(--gl-go); color: #fff; }
+body.lay-glance .k-use { background: var(--gl-busy); color: var(--gl-ink); }
+body.lay-glance .k-unk { background: #fff; border: 1.5px dotted var(--gl-muted); color: var(--gl-muted); }
+body.lay-glance .k-maybe { background: var(--gl-amber); border-color: var(--gl-amber-line); color: var(--gl-amber-ink); }
+body.lay-glance .k-off { background: #fff; border: 1.5px dashed currentColor; color: var(--gl-off); }
+body.lay-glance .k-was { background: #fff; border-color: currentColor; color: var(--gl-go); }
+body.lay-glance .gl-mk { flex: none; position: relative; width: 10px; height: 10px; border-radius: 50%; }
+body.lay-glance .k-free .gl-mk { background: currentColor; }
+body.lay-glance .k-use .gl-mk { border: 2px solid currentColor; box-shadow: inset 3px 0 0 currentColor; }
+body.lay-glance .k-unk .gl-mk, body.lay-glance .k-maybe .gl-mk { border: 2px dotted currentColor; }
+body.lay-glance .k-was .gl-mk { border: 2px solid currentColor; }
+body.lay-glance .k-off .gl-mk { border-radius: 0; }
+body.lay-glance .k-off .gl-mk::before, body.lay-glance .k-off .gl-mk::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 2px; margin: -1px 0 0 -6px;
+  background: currentColor; transform: rotate(45deg);
+}
+body.lay-glance .k-off .gl-mk::after { transform: rotate(-45deg); }
+
+/* station tiles: 4 across at 1440 px next to the Activity column */
+body.lay-glance .gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+body.lay-glance .gl-tile {
+  background: var(--gl-card); border: 1px solid var(--gl-line); border-radius: 12px; padding: 14px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "bay meta" "ports ports"; gap: 12px; align-content: start;
+}
+body.lay-glance .gl-tile.is-free { background: var(--gl-go-tint); border-color: var(--gl-go); box-shadow: 0 0 0 1px var(--gl-go); }
+body.lay-glance .gl-bay { grid-area: bay; width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid var(--gl-ink); border-radius: 7px; font: 700 1.05rem/1 var(--gl-mono); }
+body.lay-glance .is-free .gl-bay { background: var(--gl-go); border-color: var(--gl-go); color: #fff; }
+body.lay-glance .gl-meta { grid-area: meta; min-width: 0; }
+body.lay-glance .gl-meta h3 { margin: 0; font-size: .82rem; font-weight: 700; letter-spacing: .04em; overflow-wrap: anywhere; }
+body.lay-glance .gl-meta p { font-size: .8rem; color: var(--gl-muted); }
+body.lay-glance .gl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+body.lay-glance .gl-tag {
+  font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 5px;
+  border: 1px solid var(--gl-line); color: var(--gl-muted); background: #fff; white-space: nowrap;
+}
+body.lay-glance .t-free { border-color: var(--gl-go); color: var(--gl-go); }
+body.lay-glance .t-asof { border-color: var(--gl-warn-ink); color: var(--gl-warn-ink); background: #FBF3DA; }
+body.lay-glance .gl-ports { grid-area: ports; list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px 8px; }
+body.lay-glance .gl-port { min-width: 0; display: grid; justify-items: start; gap: 3px; }
+body.lay-glance .gl-cap { margin-left: 2px; font-size: .68rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--gl-muted); }
+body.lay-glance .gl-prow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+body.lay-glance .gl-pmeta { margin-left: 2px; font-size: .76rem; color: var(--gl-muted); }
+body.lay-glance .gl-empty { padding: 18px; border: 1px dashed var(--gl-line); border-radius: 12px; color: var(--gl-muted); grid-column: 1 / -1; }
+body.lay-glance .gl-foot { margin-top: 18px; font-size: .8rem; color: var(--gl-muted); }
+
+/* Activity */
+body.lay-glance .gl-act { background: var(--gl-card); border: 1px solid var(--gl-line); border-radius: 12px; padding: 14px 14px 12px; }
+body.lay-glance .gl-act h2 { margin-bottom: 10px; }
+body.lay-glance .gl-evs { list-style: none; padding: 0; display: grid; gap: 3px; }
+body.lay-glance .gl-ev { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-left: 4px solid var(--gl-line); border-radius: 0 6px 6px 0; font-size: .86rem; }
+body.lay-glance .gl-ev time { font: 600 .78rem/1.6 var(--gl-mono); color: var(--gl-muted); white-space: nowrap; }
+body.lay-glance .gl-ev b { font-weight: 650; }
+body.lay-glance .gl-eline { display: block; }
+body.lay-glance .gl-ev small { display: block; color: var(--gl-muted); font-size: .78rem; }
+body.lay-glance .e-free { border-left-color: var(--gl-go); background: var(--gl-go-tint); }
+body.lay-glance .e-maybe { border-left-color: var(--gl-amber-line); background: var(--gl-amber); }
+body.lay-glance .gl-ek { font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+body.lay-glance .e-free .gl-ek { color: var(--gl-go); }
+body.lay-glance .e-maybe .gl-ek { color: var(--gl-amber-ink); }
+body.lay-glance .gl-ev-empty { color: var(--gl-muted); font-size: .88rem; }
+body.lay-glance .gl-more { width: 100%; margin-top: 10px; }
+
+/* phone: banner stacks, grid collapses into one tidy list */
+@media (max-width: 640px) {
+  body.lay-glance .gl-wrap { padding: 14px 14px 32px; }
+  body.lay-glance .gl-brand span { display: block; margin: 0; }
+  body.lay-glance .gl-vtop { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 22px; }
+  body.lay-glance .gl-verdict { border-radius: 12px; }
+  body.lay-glance .gl-clock { justify-items: start; text-align: left; }
+  body.lay-glance .gl-maybe { padding: 12px 18px 14px; }
+  body.lay-glance .gl-legend { flex-direction: column; align-items: flex-start; }
+  body.lay-glance .gl-grid { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--gl-card); border: 1px solid var(--gl-line); border-radius: 12px; overflow: hidden; }
+  body.lay-glance .gl-tile { border: 0; border-top: 1px solid var(--gl-line); border-radius: 0; padding: 12px 14px; grid-template-areas: "bay meta" ". ports"; }
+  body.lay-glance .gl-tile:first-child { border-top: 0; }
+  body.lay-glance .gl-tile.is-free { border-color: var(--gl-line); box-shadow: inset 5px 0 0 var(--gl-go); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.lay-glance .gl-wrap * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---- layout: timeline ---- */
+body.lay-timeline {
+  --bg: #0c0d0a; --panel: #14150f; --rule: #2b2d24;
+  --ink: #ece7d4; --dim: #a3a08c; --amber: #f2b33d;
+  --free: #4ee391; --free-ink: #03140a; --use: #8f8c79; --off: #ff7d5e;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --cond: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Nimbus Sans Narrow", "Helvetica Neue", Arial, sans-serif;
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--mono);
+}
+body.lay-timeline *, body.lay-timeline *::before, body.lay-timeline *::after { box-sizing: border-box; }
+body.lay-timeline .tl-wrap { max-width: 1320px; margin: 0 auto; padding: 0 24px 40px; overflow-wrap: anywhere; }
+body.lay-timeline .tl-k { color: var(--amber); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+body.lay-timeline .tl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.lay-timeline .tl-r { text-align: right; }
+
+/* buttons */
+body.lay-timeline .tl-btn {
+  font: 700 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--dim); border-radius: 0;
+  min-height: 44px; padding: 0 16px; cursor: pointer;
+}
+body.lay-timeline .tl-btn:hover { border-color: var(--amber); color: var(--amber); }
+body.lay-timeline .tl-btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* top strip */
+body.lay-timeline .tl-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); color: var(--dim); font-size: 13px; }
+body.lay-timeline .tl-topr { display: flex; align-items: center; gap: 16px; }
+body.lay-timeline .tl-clock { color: var(--amber); font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* verdict */
+body.lay-timeline .tl-verdict { position: relative; margin-top: 18px; padding: 22px 24px 20px; background: var(--panel); border: 1px solid var(--rule); }
+body.lay-timeline .tl-vh { margin: 0; font: 700 clamp(2.4rem, 9.5vw, 7.5rem)/.92 var(--cond); font-stretch: condensed; text-transform: uppercase; }
+body.lay-timeline .tl-vcount { margin: 12px 0 0; font-size: clamp(1rem, 2.2vw, 1.45rem); }
+body.lay-timeline .tl-vcount:empty { display: none; }
+body.lay-timeline .tl-vnote { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+body.lay-timeline .v-free { background: var(--free); border-color: var(--free); color: var(--free-ink); }
+body.lay-timeline .v-free .tl-vnote { color: var(--free-ink); }
+body.lay-timeline .v-load .tl-vh { color: var(--dim); }
+body.lay-timeline .v-fail { border-color: var(--off); padding-top: 34px; padding-bottom: 34px; }
+body.lay-timeline .v-fail .tl-vh { color: var(--off); }
+body.lay-timeline .v-fail .tl-vnote { color: var(--ink); }
+body.lay-timeline .v-fail::before, body.lay-timeline .v-fail::after { content: ""; position: absolute; left: 0; right: 0; height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--off) 0 8px, transparent 8px 16px); }
+body.lay-timeline .v-fail::before { top: 0; }
+body.lay-timeline .v-fail::after { bottom: 0; }
+
+/* maybe free: amber line under the verdict band */
+body.lay-timeline .tl-maybe { padding: 10px 24px 12px; background: #1a1709; border: 1px solid var(--rule); border-top: 4px solid var(--amber); border-left-color: var(--amber); color: var(--amber); }
+body.lay-timeline .tl-maybe[hidden] { display: none; }
+body.lay-timeline .tl-maybe ul { margin: 4px 0 0; padding: 0; list-style: none; font-weight: 700; }
+body.lay-timeline .tl-maybe p { margin: 6px 0 0; color: var(--dim); font-size: 13px; }
+
+/* cadence */
+body.lay-timeline .tl-cad { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 36px; padding: 12px 0; border-bottom: 2px solid var(--ink); font-variant-numeric: tabular-nums; }
+body.lay-timeline .tl-ago { color: var(--dim); }
+body.lay-timeline .tl-segs { display: inline-flex; gap: 2px; margin: 0 8px; vertical-align: middle; }
+body.lay-timeline .tl-segs i { width: 5px; height: 12px; background: var(--rule); }
+body.lay-timeline .tl-segs i.on { background: var(--amber); }
+body.lay-timeline .tl-hint { margin: 0; color: var(--amber); font-size: 13px; }
+body.lay-timeline .tl-hint[hidden] { display: none; }
+
+/* legend + cell encodings (shape AND colour) */
+body.lay-timeline .tl-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 14px 0 8px; color: var(--dim); font-size: 12px; }
+body.lay-timeline .tl-legend span { display: inline-flex; align-items: baseline; gap: 6px; }
+body.lay-timeline .x-free { background: var(--free); }
+body.lay-timeline .x-use { background: var(--use); }
+body.lay-timeline .x-unk { box-shadow: inset 0 0 0 1px var(--dim); }
+body.lay-timeline .x-off { background: repeating-linear-gradient(135deg, var(--off) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1px var(--off); }
+body.lay-timeline .x-fail { background: var(--dim); border-radius: 50%; }
+body.lay-timeline .x-gap { background: repeating-linear-gradient(to bottom, var(--ink) 0 2px, transparent 2px 4px); }
+body.lay-timeline .tl-sw { display: inline-block; flex: none; width: 9px; height: 13px; }
+body.lay-timeline .tl-sw.x-use { height: 6px; }
+body.lay-timeline .tl-sw.x-fail { width: 5px; height: 5px; }
+body.lay-timeline .tl-sw.x-gap { width: 2px; }
+
+/* board */
+body.lay-timeline .tl-bh, body.lay-timeline .tl-stn { display: grid; grid-template-columns: 200px minmax(0, 1fr) 130px; column-gap: 16px; border-left: 4px solid transparent; }
+body.lay-timeline .tl-pl, body.lay-timeline .tl-bhp {
+  display: grid; grid-template-columns: 34px 150px minmax(0, 1fr) 140px; grid-template-areas: "pn st strip for";
+  column-gap: 12px; align-items: center;
+}
+body.lay-timeline .tl-bh { color: var(--amber); font-size: 11px; letter-spacing: .14em; padding: 8px 0 6px; border-bottom: 1px solid var(--rule); }
+body.lay-timeline .tl-bh > span:first-child { padding-left: 8px; }
+body.lay-timeline .tl-bh > span:last-child { padding-right: 8px; }
+body.lay-timeline .tl-bhp { padding-left: 3px; }
+body.lay-timeline .tl-bhp > :nth-child(1) { grid-area: pn; }
+body.lay-timeline .tl-bhp > :nth-child(2) { grid-area: st; }
+body.lay-timeline .tl-bhp > :nth-child(4) { grid-area: for; }
+body.lay-timeline .tl-axis { grid-area: strip; display: flex; justify-content: space-between; padding-right: 2px; color: var(--dim); letter-spacing: .04em; }
+body.lay-timeline .tl-axis b { color: var(--amber); font-weight: 400; }
+body.lay-timeline .tl-stale-note { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--off); color: var(--off); font-size: 13px; }
+body.lay-timeline .tl-stale-note[hidden] { display: none; }
+body.lay-timeline .tl-stale .tl-strip { opacity: .55; }
+body.lay-timeline .tl-empty { color: var(--dim); padding: 16px 8px; margin: 0; }
+
+body.lay-timeline .tl-stn { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+body.lay-timeline .tl-stn.has-free { border-left-color: var(--free); }
+body.lay-timeline .tl-stn.has-maybe { border-left-color: var(--amber); }
+body.lay-timeline .tl-sid { display: flex; gap: 12px; align-items: flex-start; padding-left: 8px; min-width: 0; }
+body.lay-timeline .tl-no { min-width: 2ch; font: 700 30px/1 var(--cond); font-stretch: condensed; color: var(--amber); font-variant-numeric: tabular-nums; }
+body.lay-timeline .has-free .tl-no { color: var(--free); }
+body.lay-timeline .tl-nm { font-size: 14px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+body.lay-timeline .tl-meta { color: var(--dim); font-size: 12px; }
+body.lay-timeline .tl-nofee { color: var(--amber); }
+body.lay-timeline .tl-plist { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+body.lay-timeline .tl-pl { border-left: 3px solid transparent; }
+body.lay-timeline .tl-pl.is-maybe { border-left-color: var(--amber); }
+body.lay-timeline .tl-pn { grid-area: pn; color: var(--dim); font-size: 12px; padding-left: 3px; }
+body.lay-timeline .tl-pm { display: contents; }
+body.lay-timeline .tl-st { grid-area: st; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; min-width: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+body.lay-timeline .tl-stl { display: inline-flex; align-items: baseline; gap: 7px; }
+body.lay-timeline .k-broken .tl-stl { color: var(--off); }
+body.lay-timeline .k-unknown .tl-stl, body.lay-timeline .k-stale .tl-stl { color: var(--dim); }
+body.lay-timeline .k-stale .tl-sw { opacity: .5; }
+body.lay-timeline .k-free .tl-stl { background: var(--free); color: var(--free-ink); padding: 1px 7px; }
+body.lay-timeline .k-free .tl-stl .tl-sw { background: var(--free-ink); }
+body.lay-timeline .tl-mf { border: 1px solid var(--amber); color: var(--amber); padding: 0 5px; font-size: 11px; letter-spacing: .08em; white-space: nowrap; }
+body.lay-timeline .tl-for { grid-area: for; display: flex; flex-direction: column; align-items: flex-end; color: var(--dim); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
+body.lay-timeline .tl-strip {
+  grid-area: strip; display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 2px; align-items: end;
+  height: 18px; padding-right: 4px; border-right: 2px solid var(--amber); min-width: 0;
+}
+body.lay-timeline .tl-strip i { height: 100%; min-width: 0; }
+body.lay-timeline .tl-strip .x-use { height: 45%; }
+body.lay-timeline .tl-strip .x-fail { width: 4px; height: 4px; justify-self: center; align-self: center; }
+body.lay-timeline .tl-strip .x-gap { width: 2px; justify-self: center; }
+
+body.lay-timeline .tl-lf { display: flex; flex-direction: column; align-items: flex-end; padding-right: 8px; text-align: right; font-variant-numeric: tabular-nums; }
+body.lay-timeline .tl-lfk { display: none; }
+body.lay-timeline .tl-v { font-size: 15px; font-weight: 700; }
+body.lay-timeline .tl-now { color: var(--free); }
+body.lay-timeline .tl-lf .tl-ago { font-size: 12px; }
+
+/* activity */
+body.lay-timeline .tl-act { margin-top: 32px; }
+body.lay-timeline .tl-act h2 { margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); color: var(--amber); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+body.lay-timeline .tl-act-empty { color: var(--dim); font-size: 14px; }
+body.lay-timeline .tl-act-empty[hidden], body.lay-timeline .tl-more[hidden] { display: none; }
+body.lay-timeline .tl-act-list { list-style: none; margin: 0 0 12px; padding: 0; }
+body.lay-timeline .tl-ev { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--rule); border-left: 4px solid var(--rule); font-size: 14px; }
+body.lay-timeline .tl-ev time { min-width: 9ch; color: var(--dim); font-variant-numeric: tabular-nums; }
+body.lay-timeline .tl-evk { min-width: 7ch; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+body.lay-timeline .tl-evw { font-weight: 700; }
+body.lay-timeline .tl-evc small { display: block; color: var(--dim); font-size: 12px; }
+body.lay-timeline .e-free { border-left-color: var(--free); }
+body.lay-timeline .e-free .tl-evk { color: var(--free); }
+body.lay-timeline .e-maybe { border-left-color: var(--amber); }
+body.lay-timeline .e-maybe .tl-evk { color: var(--amber); }
+
+@media (max-width: 1100px) {
+  body.lay-timeline .tl-bh, body.lay-timeline .tl-stn { grid-template-columns: 150px minmax(0, 1fr) 100px; }
+  body.lay-timeline .tl-pl, body.lay-timeline .tl-bhp { grid-template-columns: 30px 130px minmax(0, 1fr) 120px; column-gap: 10px; }
+  body.lay-timeline .tl-strip { gap: 1px; }
+}
+/* stacked board: status + duration on one wrapping line, full-width strip below */
+@media (max-width: 900px) {
+  body.lay-timeline .tl-wrap { padding: 0 12px 32px; }
+  body.lay-timeline .tl-verdict { padding: 16px; }
+  body.lay-timeline .tl-maybe { padding: 10px 16px; }
+  body.lay-timeline .v-fail { padding-top: 28px; padding-bottom: 28px; }
+  body.lay-timeline .tl-cad { gap: 10px 20px; }
+  body.lay-timeline .tl-segs i { width: 4px; }
+  body.lay-timeline .tl-bh { display: none; }
+  body.lay-timeline .tl-stn { display: block; }
+  body.lay-timeline .tl-lf { flex-direction: row; align-items: baseline; gap: 8px; margin: 2px 0 8px; padding: 0 0 0 8px; }
+  body.lay-timeline .tl-lfk { display: inline; }
+  body.lay-timeline .tl-plist { padding-left: 4px; }
+  body.lay-timeline .tl-pl { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "pn pm" "pn strip"; column-gap: 8px; row-gap: 4px; }
+  body.lay-timeline .tl-pm { grid-area: pm; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; min-width: 0; }
+  body.lay-timeline .tl-for { flex-direction: row; flex-wrap: wrap; gap: 0 10px; }
+  body.lay-timeline .tl-strip { height: 16px; }
+  body.lay-timeline .tl-ev time { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.lay-timeline *, body.lay-timeline *::before, body.lay-timeline *::after { transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+<div id="preview-bar" class="cpw-preview-bar" hidden>
+  <span><b>Preview</b> · <span id="preview-name"></span> — not live data</span>
+  <button type="button" id="preview-exit">Back to live</button>
+</div>
+<main id="app" aria-live="polite"></main>
+
+<dialog id="settings" class="cpw-dialog" aria-labelledby="settings-title">
+  <form method="dialog" class="cpw-dialog-head">
+    <h2 id="settings-title">Settings</h2>
+    <button class="cpw-btn" value="close" aria-label="Close settings">Done</button>
+  </form>
+  <div class="cpw-dialog-body">
+    <section>
+      <h3>Layout</h3>
+      <div id="layout-choices" class="cpw-choices" role="radiogroup" aria-label="Layout"></div>
+    </section>
+
+    <section>
+      <h3>Alerts</h3>
+      <label class="cpw-switch-row">
+        <input type="checkbox" id="alert-free">
+        <span><b>Charger available</b><small>Loud chime and a notification when any port turns Free.</small></span>
+      </label>
+      <label class="cpw-switch-row">
+        <input type="checkbox" id="alert-maybe">
+        <span><b>Maybe free</b><small>Soft chime and a notification when a port goes from In use to Unknown. The car may have left, but the charger stopped reporting, so it can't be confirmed.</small></span>
+      </label>
+      <div class="cpw-row">
+        <button type="button" class="cpw-btn" id="test-free">Test loud chime</button>
+        <button type="button" class="cpw-btn" id="test-maybe">Test soft chime</button>
+      </div>
+      <p class="cpw-note" id="alert-status"></p>
+    </section>
+
+    <section>
+      <h3>Preview</h3>
+      <p class="cpw-note">See how the page looks in other situations. Uses the current data with a few ports changed; nothing is logged and no alerts fire.</p>
+      <div class="cpw-row" id="preview-choices">
+        <button type="button" class="cpw-btn" data-preview="live">Live</button>
+        <button type="button" class="cpw-btn" data-preview="one">1 free</button>
+        <button type="button" class="cpw-btn" data-preview="several">Several free</button>
+        <button type="button" class="cpw-btn" data-preview="maybe">Maybe free</button>
+        <button type="button" class="cpw-btn" data-preview="failed">Check failed</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Your data</h3>
+      <p class="cpw-note">Status history and settings are saved only in this browser on this device. Checks run every 30 seconds while this page is open. Browsers slow background tabs to about once a minute, and phones pause them, so keep the page open and on screen when you're waiting for a charger.</p>
+      <div class="cpw-row"><button type="button" class="cpw-btn" id="clear-history">Clear status history</button></div>
+    </section>
+
+    <section>
+      <h3>About</h3>
+      <p class="cpw-note">Watches the 12 ChargePoint stations (26 ports, Level 2, 6.6 kW) at VTA River Oaks, 3331 N 1st St, San Jose. Status comes from ChargePoint's public station map. This page is not made by or affiliated with ChargePoint or VTA.</p>
+    </section>
+  </div>
+</dialog>
+
+<script>
+/* River Oaks charger watch — core: polling, normalisation, change tracking, storage, alerts.
+   Exposes window.CPW. Layouts register via CPW.registerLayout(); see LAYOUT_CONTRACT.md. */
+(function (root) {
+  'use strict';
+
+  // ---------- constants ----------
+  const API = 'https://mc.chargepoint.com/map-prod/v2?';
+  const AREA = { ne_lat: 37.4045, ne_lon: -121.9340, sw_lat: 37.3960, sw_lon: -121.9450, ref_lat: 37.4005, ref_lon: -121.9395 };
+  const INTERVAL = 30000;          // check every 30 s
+  const TIMEOUT = 15000;           // give up on a single request after 15 s
+  const STALE_MS = 95000;          // last good data older than this => verdict "error" (never claim availability)
+  const HISTORY_MAX = 120;         // per-port checks kept (= 1 h at 30 s)
+  const EVENTS_MAX = 300;
+  const EVENT_MAX_AGE = 7 * 864e5;
+  const STORE_KEY = 'cpw.v1';
+
+  // ChargePoint port status_v2 -> [category, label]
+  //   free     : available — the ONLY category that counts as "available with certainty"
+  //   in_use   : someone is charging / plugged in
+  //   unknown  : charger is not reporting (ChargePoint shows "Unknown")
+  //   broken   : reported but not usable (maintenance, fault, …)
+  const RAW = {
+    available: ['free', 'Free'],
+    in_use: ['in_use', 'In use'],
+    in_use_by_driver: ['in_use', 'In use'],
+    unreachable: ['unknown', 'Unknown'],
+    unknown: ['unknown', 'Unknown'],
+    maintenance_required: ['broken', 'Needs repair'],
+    out_of_service: ['broken', 'Out of service'],
+    fault: ['broken', 'Fault'],
+    unavailable: ['broken', 'Unavailable'],
+    closed: ['broken', 'Closed'],
+  };
+  const CAT_LABEL = { free: 'Free', in_use: 'In use', unknown: 'Unknown', broken: 'Offline' };
+
+  function classify(raw) {
+    if (RAW[raw]) return RAW[raw];
+    const pretty = String(raw || 'unknown').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+    if (/unknown|unreach/i.test(String(raw || 'unknown'))) return ['unknown', 'Unknown'];
+    return ['broken', pretty];
+  }
+
+  // ---------- pure logic (unit-tested in node) ----------
+  function normalize(list) {
+    const stations = list.map(s => {
+      const m = String(s.name2 || '').match(/(\d+)\s*$/);
+      const num = m ? parseInt(m[1], 10) : 0;
+      const raws = Array.isArray(s.ports) ? s.ports : [];
+      const outlets = raws.map(p => p.outlet_number);
+      const repeats = new Set(outlets).size < outlets.length; // e.g. River Oaks 8: two pedestals, outlets 1,2,1,2
+      let group = 0, prevOutlet = null;
+      const ports = raws.map((p, i) => {
+        if (repeats) { if (i > 0 && p.outlet_number <= prevOutlet) group++; prevOutlet = p.outlet_number; }
+        const raw = p.status_v2 || p.status || 'unknown';
+        const [cat, statusLabel] = classify(raw);
+        const n = p.outlet_number != null ? p.outlet_number : i + 1;
+        const unit = repeats ? String.fromCharCode(65 + group) : '';
+        return {
+          key: s.device_id + ':' + i,
+          label: repeats ? 'Unit ' + unit + ' · Port ' + n : 'Port ' + n,
+          short: repeats ? unit + n : 'P' + n,
+          raw, cat, statusLabel,
+          kw: parseFloat(p.available_power) || null,
+        };
+      });
+      return {
+        key: String(s.device_id),
+        deviceId: s.device_id,
+        num,
+        name: 'River Oaks ' + num,
+        fullName: [s.name1, s.name2].filter(Boolean).join(' '),
+        address: s.address1 || '',
+        paid: s.payment_type !== 'free',
+        kw: (s.max_power && s.max_power.max) || null,
+        level: s.display_level || 'AC',
+        ports,
+      };
+    });
+    stations.sort((a, b) => a.num - b.num || a.key.localeCompare(b.key));
+    return stations;
+  }
+
+  // Compare a fresh snapshot to the previous one. Mutates port objects in `stations`
+  // (adds since/sinceExact/prevCat/lastFree/maybeFree) and returns {events, last}.
+  // A status change is any change of the visible status label (e.g. In use -> Unknown,
+  // Needs repair -> Fault). Kinds: 'free' (became Free), 'maybe' (In use -> Unknown), 'change'.
+  function diff(prevLast, stations, t) {
+    const prevPorts = (prevLast && prevLast.ports) || {};
+    const prevT = (prevLast && prevLast.t) || null;
+    const gap = prevT != null && t - prevT > STALE_MS; // page was closed / asleep between checks
+    const events = [];
+    const lastPorts = {};
+    for (const st of stations) {
+      for (const p of st.ports) {
+        const old = prevPorts[p.key];
+        if (old) {
+          if (old.statusLabel !== p.statusLabel) {
+            const kind = p.cat === 'free' ? 'free'
+              : (old.cat === 'in_use' && p.cat === 'unknown') ? 'maybe' : 'change';
+            events.push({
+              t, prevT, gap, kind, key: p.key, station: st.name, stationNum: st.num, port: p.label, portShort: p.short,
+              from: old.cat, to: p.cat, fromLabel: old.statusLabel, toLabel: p.statusLabel,
+            });
+            p.since = t; p.sinceExact = !gap; p.prevCat = old.cat;
+          } else {
+            p.since = old.since; p.sinceExact = old.sinceExact; p.prevCat = old.prevCat;
+          }
+          p.lastFree = p.cat === 'free' ? t : (old.lastFree || null);
+        } else {
+          p.since = t; p.sinceExact = false; p.prevCat = null;
+          p.lastFree = p.cat === 'free' ? t : null;
+        }
+        // "Maybe free": currently Unknown, and it was In use right before it went Unknown.
+        p.maybeFree = p.cat === 'unknown' && p.prevCat === 'in_use';
+        lastPorts[p.key] = {
+          cat: p.cat, statusLabel: p.statusLabel, since: p.since, sinceExact: p.sinceExact,
+          prevCat: p.prevCat, lastFree: p.lastFree,
+        };
+      }
+    }
+    return { events, last: { t, ports: lastPorts } };
+  }
+
+  function summarize(stations) {
+    const c = { total: 0, free: 0, in_use: 0, unknown: 0, broken: 0, maybe: 0 };
+    const freePorts = [], maybePorts = [];
+    for (const st of stations) for (const p of st.ports) {
+      c.total++; c[p.cat]++;
+      if (p.cat === 'free') freePorts.push(p);
+      if (p.maybeFree) { c.maybe++; maybePorts.push(p); }
+    }
+    return { counts: c, freePorts, maybePorts };
+  }
+
+  // ---------- browser runtime ----------
+  if (typeof window === 'undefined') {
+    module.exports = { normalize, diff, summarize, classify, STALE_MS };
+    return;
+  }
+
+  const listeners = new Set();
+  const layouts = {};
+  let timer = null, inflight = null, watchdog = null;
+  let store = load();
+  let snapshot = null;          // normalized stations from the last good check (with port.station refs)
+  let lastOk = null;            // time of the last successful check in this session
+  let lastAttempt = null, lastError = null, nextAt = null, checking = false;
+  let preview = 'live';         // session-only demo state
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      return {
+        settings: Object.assign({ layout: 'signal', alertFree: false, alertMaybe: false }, s.settings || {}),
+        last: s.last || null,
+        events: Array.isArray(s.events) ? s.events : [],
+        history: s.history || {},
+      };
+    } catch (e) {
+      return { settings: { layout: 'signal', alertFree: false, alertMaybe: false }, last: null, events: [], history: {} };
+    }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* storage full / disabled */ }
+  }
+
+  async function fetchStations() {
+    const q = { station_list: {
+      screen_width: 800, screen_height: 800,
+      ne_lat: AREA.ne_lat, ne_lon: AREA.ne_lon, sw_lat: AREA.sw_lat, sw_lon: AREA.sw_lon,
+      page_size: 50, page_offset: '', sort_by: 'distance',
+      reference_lat: AREA.ref_lat, reference_lon: AREA.ref_lon,
+      include_map_bound: true, filter: {}, bound_output: true,
+    } };
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), TIMEOUT);
+    try {
+      const r = await fetch(API + encodeURIComponent(JSON.stringify(q)), { signal: ctl.signal, cache: 'no-store' });
+      if (!r.ok) throw new Error('ChargePoint returned HTTP ' + r.status);
+      const j = await r.json();
+      const list = j && j.station_list && j.station_list.stations;
+      if (!Array.isArray(list)) throw new Error('Unexpected response from ChargePoint');
+      const mine = list.filter(s => /vta/i.test(s.name1 || '') && /river oaks/i.test(s.name2 || ''));
+      if (!mine.length) throw new Error('River Oaks stations missing from response');
+      return mine;
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('ChargePoint did not answer within 15 s');
+      if (e instanceof TypeError) throw new Error('Could not reach ChargePoint (offline?)');
+      throw e;
+    } finally { clearTimeout(tm); }
+  }
+
+  async function check() {
+    if (inflight) return inflight;
+    clearTimeout(timer);
+    checking = true; lastAttempt = Date.now(); emit();
+    inflight = (async () => {
+      const t = Date.now();
+      try {
+        const stations = normalize(await fetchStations());
+        const { events, last } = diff(store.last, stations, t);
+        for (const st of stations) for (const p of st.ports) {
+          p.station = st;
+          const h = store.history[p.key] || (store.history[p.key] = []);
+          h.push([t, p.cat]);
+          if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+          p.history = h;
+        }
+        store.last = last;
+        if (events.length) {
+          store.events = events.slice().reverse().concat(store.events)
+            .filter(e => t - e.t < EVENT_MAX_AGE).slice(0, EVENTS_MAX);
+        }
+        snapshot = stations; lastOk = t; lastError = null;
+        save();
+        alertFor(events);
+      } catch (e) {
+        lastError = e.message || String(e);
+        for (const key of Object.keys(store.history)) {
+          const h = store.history[key];
+          h.push([t, 'fail']);
+          if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+        }
+        save();
+      } finally {
+        checking = false; inflight = null;
+        nextAt = Date.now() + INTERVAL;
+        timer = setTimeout(check, INTERVAL);
+        emit();
+      }
+    })();
+    return inflight;
+  }
+
+  // ---------- derived state for layouts ----------
+  function clone(stations) {
+    return stations.map(st => {
+      const s2 = Object.assign({}, st);
+      s2.ports = st.ports.map(p => Object.assign({}, p, { station: s2 }));
+      return s2;
+    });
+  }
+
+  function applyPreview(stations, events) {
+    const now = Date.now();
+    const ports = [].concat(...stations.map(s => s.ports));
+    const inUse = ports.filter(p => p.cat === 'in_use');
+    const pick = (n) => (inUse.length ? inUse : ports).slice(0, n);
+    const fake = [];
+    const setTo = (p, cat, label, kind) => {
+      fake.push({ t: now, prevT: now - INTERVAL, gap: false, kind, key: p.key, station: p.station.name, stationNum: p.station.num,
+        port: p.label, portShort: p.short, from: p.cat, to: cat, fromLabel: p.statusLabel, toLabel: label, preview: true });
+      p.prevCat = p.cat; p.cat = cat; p.statusLabel = label; p.raw = cat === 'free' ? 'available' : 'unreachable';
+      p.since = now; p.sinceExact = true; if (cat === 'free') p.lastFree = now;
+      p.maybeFree = cat === 'unknown';
+    };
+    if (preview === 'one') pick(1).forEach(p => setTo(p, 'free', 'Free', 'free'));
+    if (preview === 'several') pick(3).forEach(p => setTo(p, 'free', 'Free', 'free'));
+    if (preview === 'maybe') pick(1).forEach(p => setTo(p, 'unknown', 'Unknown', 'maybe'));
+    return fake.reverse().concat(events);
+  }
+
+  function getState() {
+    let stations = snapshot ? clone(snapshot) : [];
+    let events = store.events;
+    let err = lastError;
+    if (preview !== 'live' && stations.length) {
+      events = applyPreview(stations, events);
+      if (preview === 'failed') err = 'Preview: the last check failed';
+    }
+    const { counts, freePorts, maybePorts } = summarize(stations);
+    const now = Date.now();
+    const fresh = lastOk != null && now - lastOk <= STALE_MS;
+    let verdict;
+    if (!snapshot) verdict = err ? 'error' : 'loading';
+    else if (err || !fresh) verdict = 'error';
+    else verdict = freePorts.length ? 'free' : 'none';
+    return {
+      verdict,                 // 'loading' | 'free' | 'none' | 'error'  ('free' ONLY when the newest check succeeded and a port is exactly "available")
+      stations, counts, freePorts, maybePorts,
+      events,                  // newest first
+      lastOk, lastAttempt, nextAt, checking,
+      error: err,              // message when verdict is 'error' (or last attempt failed)
+      stale: snapshot != null && !fresh,
+      preview,                 // 'live' or demo state name
+      settings: Object.assign({}, store.settings),
+      sound: soundStatus(),
+      notifications: notifStatus(),
+      interval: INTERVAL,
+    };
+  }
+
+  // ---------- alerts ----------
+  let ctx = null;
+  function soundStatus() {
+    const wanted = store.settings.alertFree || store.settings.alertMaybe;
+    if (!wanted) return 'off';
+    if (!ctx || ctx.state !== 'running') return 'blocked'; // browser needs a tap before it may play sound
+    return 'on';
+  }
+  function notifStatus() {
+    if (!('Notification' in window)) return 'unsupported';
+    return Notification.permission; // 'granted' | 'denied' | 'default'
+  }
+  function unlockAudio() {
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== 'running') ctx.resume().then(emit, () => {});
+    } catch (e) { /* no audio */ }
+  }
+  function tone(freq, start, dur, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+  }
+  function chime(kind) {
+    if (!ctx || ctx.state !== 'running') return false;
+    if (kind === 'free') { // loud: rising triad, twice
+      [0, 0.75].forEach(o => { tone(660, o, 0.3, 0.5); tone(880, o + 0.18, 0.3, 0.5); tone(1175, o + 0.36, 0.45, 0.5); });
+    } else {               // soft: two low notes
+      tone(523, 0, 0.35, 0.18); tone(440, 0.3, 0.5, 0.18);
+    }
+    return true;
+  }
+  function notify(title, body) {
+    if (notifStatus() !== 'granted') return;
+    try { new Notification(title, { body, tag: 'cpw-' + title, renotify: true }); } catch (e) { /* e.g. Android needs a service worker */ }
+  }
+  function alertFor(events) {
+    const live = events.filter(e => !e.gap); // don't alarm for changes that happened while the page was closed
+    const free = live.filter(e => e.kind === 'free');
+    const maybe = live.filter(e => e.kind === 'maybe');
+    const where = evs => evs.map(e => e.station + ' ' + e.portShort).join(', ');
+    if (free.length && store.settings.alertFree) {
+      chime('free'); notify('Charger available', where(free) + ' is free now');
+    } else if (maybe.length && store.settings.alertMaybe) {
+      chime('maybe'); notify('Maybe free', where(maybe) + ' went from In use to Unknown');
+    }
+  }
+  async function enableNotifications() {
+    if (notifStatus() === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+    emit();
+  }
+
+  // ---------- tab title + favicon ----------
+  let lastTitleKey = '';
+  function decorateTab(s) {
+    const key = s.verdict + ':' + s.counts.free + ':' + s.counts.maybe;
+    if (key === lastTitleKey) return; lastTitleKey = key;
+    document.title = s.verdict === 'free' ? 'CHARGER AVAILABLE (' + s.counts.free + ') · River Oaks'
+      : s.verdict === 'none' ? (s.counts.maybe ? 'Maybe free (' + s.counts.maybe + ') · River Oaks' : 'No chargers free · River Oaks')
+      : s.verdict === 'error' ? 'Status unknown · River Oaks' : 'Checking… · River Oaks';
+    const color = s.verdict === 'free' ? '#1fbf4a' : s.verdict === 'none' ? (s.counts.maybe ? '#e0a100' : '#d23b2f') : '#8a8a8a';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="' + color + '"/></svg>';
+    let link = document.getElementById('favicon');
+    if (!link) { link = document.createElement('link'); link.id = 'favicon'; link.rel = 'icon'; document.head.appendChild(link); }
+    link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+
+  function emit() {
+    const s = getState();
+    decorateTab(s);
+    listeners.forEach(fn => { try { fn(s); } catch (e) { console.error(e); } });
+  }
+
+  // ---------- public API ----------
+  const CPW = {
+    CAT_LABEL,
+    subscribe(fn) { listeners.add(fn); fn(getState()); return () => listeners.delete(fn); },
+    getState,
+    checkNow: () => check(),
+    setSetting(k, v) {
+      store.settings[k] = v; save();
+      if ((k === 'alertFree' || k === 'alertMaybe') && v) { unlockAudio(); enableNotifications(); }
+      emit();
+    },
+    setPreview(name) { preview = name || 'live'; emit(); },
+    testSound(kind) { unlockAudio(); setTimeout(() => chime(kind), 50); },
+    unlockAudio,
+    enableNotifications,
+    clearHistory() { store.events = []; store.history = {}; if (snapshot) for (const st of snapshot) for (const p of st.ports) { p.history = store.history[p.key] = [[lastOk, p.cat]]; } save(); emit(); },
+    registerLayout(def) { layouts[def.id] = def; },
+    get layouts() { return layouts; },
+    fmtTime(t) { return t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'; },
+    fmtTimeSec(t) { return t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '—'; },
+    fmtAgo(t, now) {
+      if (!t) return '—';
+      const s = Math.max(0, Math.round(((now || Date.now()) - t) / 1000));
+      if (s < 60) return s + ' s ago';
+      const m = Math.round(s / 60);
+      if (m < 60) return m + ' min ago';
+      const h = Math.floor(m / 60);
+      return h + ' h ' + (m % 60) + ' min ago';
+    },
+    fmtDuration(ms) {
+      const m = Math.max(0, Math.round(ms / 60000));
+      if (m < 1) return '<1 min';
+      if (m < 60) return m + ' min';
+      return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    },
+    start() {
+      // A tap anywhere lets the browser play alert sounds after a reload.
+      document.addEventListener('pointerdown', () => { if (store.settings.alertFree || store.settings.alertMaybe) unlockAudio(); }, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && (!lastAttempt || Date.now() - lastAttempt >= INTERVAL)) check();
+      });
+      window.addEventListener('online', () => check());
+      // Re-evaluate staleness even if timers were throttled (sleep / background tab).
+      watchdog = setInterval(() => { if (snapshot && Date.now() - lastOk > STALE_MS) emit(); }, 5000);
+      check();
+    },
+  };
+  root.CPW = CPW;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ---- layout: signal ---- */
+/* Big Signal — default layout: traffic-light head + huge verdict; stations table and activity below the fold. */
+(function () {
+  'use strict';
+  const STEP = 15; // activity rows per "Show more"
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ESC[c]);
+  const RING = '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="sg-track" cx="50" cy="50" r="46"/><circle class="sg-prog" cx="50" cy="50" r="46" pathLength="100"/></svg>';
+  const lamp = l => '<span class="sg-lamp" data-l="' + l + '"><i></i>' + RING + '</span>';
+  // sig: go = verdict 'free' (the only path to the CHARGER AVAILABLE header), stop = 'none', caution = 'error', wait = 'loading'
+  const HEAD = { go: 'Charger available', stop: 'No chargers free', caution: 'Status unknown', wait: 'Checking…' };
+  const LAMP_LABEL = { go: 'green, charger available', stop: 'red, no chargers free', caution: 'flashing amber, status unknown', wait: 'off, checking' };
+  const CD = { go: 'Next check in ', stop: 'Checking again in ', caution: 'Retrying in ', wait: 'Next check in ' };
+  const KIND = { free: 'Free', maybe: 'Maybe free', change: 'Change' };
+  const EMPTY_EVENTS = 'No changes seen yet. Changes appear here as they happen while this page is open.';
+
+  const TEMPLATE =
+    '<div class="sg" data-signal="wait" aria-live="off">' +
+    '<section class="sg-hero" aria-label="Charger availability">' +
+      '<header class="sg-bar">' +
+        '<div class="sg-site"><strong>VTA River Oaks</strong><span>3331 N 1st St, San Jose · 12 stations · 26 ports · Level 2, 6.6 kW</span></div>' +
+        '<div class="sg-controls">' +
+          '<div class="sg-alerts">' +
+            '<button type="button" class="sg-toggle" data-k="alertFree" aria-pressed="false"><span class="sg-sw" aria-hidden="true"></span>Alert me when a port frees up</button>' +
+            '<button type="button" class="sg-toggle sg-toggle-sm" data-k="alertMaybe" aria-pressed="false"><span class="sg-sw" aria-hidden="true"></span>Also alert on Maybe free</button>' +
+            '<span class="sg-note" data-r="note"></span>' +
+          '</div>' +
+          '<button type="button" class="sg-btn" data-r="settings">Settings</button>' +
+        '</div>' +
+      '</header>' +
+      '<div class="sg-signal">' +
+        '<div class="sg-housing" data-r="housing" role="img" aria-label="Signal: off">' + lamp('stop') + lamp('caution') + lamp('go') + '</div>' +
+        '<div class="sg-verdict">' +
+          '<div aria-live="polite" aria-atomic="true">' +
+            '<h1 class="sg-headline" data-r="headline">Checking…</h1>' +
+            '<div class="sg-where" data-r="where"></div>' +
+            '<p class="sg-err" data-r="err" hidden></p>' +
+            '<div class="sg-maybe" data-r="maybe" hidden></div>' +
+          '</div>' +
+          '<div class="sg-next-row"><p class="sg-next" data-r="next"></p><button type="button" class="sg-btn" data-r="now">Check now</button></div>' +
+          '<p class="sg-meta" data-r="meta"></p>' +
+        '</div>' +
+      '</div>' +
+      '<footer class="sg-rail"><span data-r="last"></span><span class="sg-jump"><a href="#sg-stations">Stations ↓</a><a href="#sg-activity">Activity ↓</a></span></footer>' +
+    '</section>' +
+    '<section id="sg-stations" class="sg-stations" aria-labelledby="sg-st-h">' +
+      '<div class="sg-head"><h2 id="sg-st-h">Stations</h2><p data-r="stsum"></p></div>' +
+      '<p class="sg-stale-note" data-r="stale" hidden></p>' +
+      '<table class="sg-table"><thead><tr><th scope="col">No.</th><th scope="col">Station</th><th scope="col">Ports</th><th scope="col" class="sg-fr">Free</th></tr></thead>' +
+      '<tbody data-r="rows"></tbody></table>' +
+    '</section>' +
+    '<section id="sg-activity" class="sg-activity" aria-labelledby="sg-ac-h">' +
+      '<div class="sg-head"><h2 id="sg-ac-h">Activity</h2><p>Status changes, newest first</p></div>' +
+      '<ol class="sg-events" data-r="events" tabindex="-1" aria-label="Status changes, newest first"></ol>' +
+      '<button type="button" class="sg-btn sg-more" data-r="more" hidden>Show more</button>' +
+    '</section>' +
+    '</div>';
+
+  CPW.registerLayout({
+    id: 'signal',
+    name: 'Big Signal',
+    description: 'A big traffic light: green when a charger is free, red when none is. Stations and activity below.',
+    theme: 'dark',
+    mount(root, api) {
+      root.innerHTML = TEMPLATE;
+      const wrap = root.firstElementChild;
+      const R = {};
+      for (const el of root.querySelectorAll('[data-r]')) R[el.dataset.r] = el;
+      const lamps = root.querySelectorAll('.sg-lamp');
+      const progs = root.querySelectorAll('.sg-prog');
+      const toggles = root.querySelectorAll('.sg-toggle');
+      let s = null, sig = 'wait', shown = STEP;
+
+      const setText = (el, t) => { if (el.textContent === t) return false; el.textContent = t; return true; };
+      const setHTML = (el, h) => { if (el._sgHtml !== h) { el._sgHtml = h; el.innerHTML = h; } };
+
+      // Shrink the headline only if its longest word overflows (non-condensed fallback fonts).
+      function fit() {
+        const h = R.headline;
+        h.style.fontSize = '';
+        const r = h.clientWidth / h.scrollWidth;
+        if (r < 1) h.style.fontSize = parseFloat(getComputedStyle(h).fontSize) * r * 0.98 + 'px';
+      }
+
+      const countsText = c => c.free + ' of ' + c.total + ' free · ' + c.in_use + ' in use · ' + c.unknown + ' unknown · ' + c.broken + ' offline';
+
+      function renderAlerts() {
+        const st = s.settings;
+        for (const b of toggles) b.setAttribute('aria-pressed', String(!!st[b.dataset.k]));
+        const on = st.alertFree || st.alertMaybe;
+        const n = s.notifications;
+        setText(R.note, s.sound === 'blocked' ? 'Tap anywhere to enable alert sound'
+          : !on ? 'Off · chime + browser notification'
+          : n === 'granted' ? 'On · chime + notification'
+          : n === 'default' ? 'On · chime · allow notifications when asked'
+          : n === 'denied' ? 'On · chime only, notifications blocked'
+          : 'On · chime only');
+      }
+
+      function tag(p) {
+        const st = p.station;
+        return '<span class="sg-tag"><span class="sg-tn">' + esc(st.name) + '</span><span class="sg-tp">' +
+          esc(p.label) + ' · ' + esc(st.address) + (st.paid ? '' : ' · No fee') + '</span></span>';
+      }
+
+      function maybeLine(p) {
+        return '<li>' + esc(p.station.name) + ' · ' + esc(p.label) + ' — ' + esc(api.CAT_LABEL[p.prevCat] || 'In use') +
+          ' → ' + esc(p.statusLabel) + (p.sinceExact ? ' at ' : ' by ') + esc(api.fmtTime(p.since)) + '</li>';
+      }
+
+      function renderHero() {
+        const v = s.verdict;
+        sig = v === 'free' ? 'go' : v === 'none' ? 'stop' : v === 'error' ? 'caution' : 'wait';
+        // Maybe free is only shown next to live data; in error it stays per-port in the table.
+        const maybe = sig === 'go' || sig === 'stop' ? s.maybePorts : [];
+        wrap.dataset.signal = sig;
+        wrap.classList.toggle('sg-stale', v === 'error');
+        for (const l of lamps) {
+          const timer = l.dataset.l === sig; // the main lamp carries the countdown ring
+          const mb = !timer && l.dataset.l === 'caution' && maybe.length > 0; // steady amber, dotted ring
+          l.classList.toggle('sg-lit', timer || mb);
+          l.classList.toggle('sg-timer', timer);
+          l.classList.toggle('sg-mb', mb);
+        }
+        R.housing.setAttribute('aria-label', 'Signal: ' + LAMP_LABEL[sig] + (maybe.length ? '; steady amber, maybe free' : ''));
+        if (setText(R.headline, HEAD[sig])) fit();
+
+        const free = v === 'free' ? s.freePorts : [];
+        setHTML(R.where, free.slice(0, 4).map(tag).join('') +
+          (free.length > 4 ? '<span class="sg-more-free">+' + (free.length - 4) + ' more in the table below</span>' : ''));
+
+        R.err.hidden = v !== 'error';
+        R.maybe.hidden = !maybe.length;
+        setHTML(R.maybe, !maybe.length ? '' :
+          '<p class="sg-maybe-h">Maybe free' + (maybe.length > 1 ? ' (' + maybe.length + ')' : '') + '</p>' +
+          '<ul>' + maybe.slice(0, 3).map(maybeLine).join('') +
+          (maybe.length > 3 ? '<li>+' + (maybe.length - 3) + ' more in the table below</li>' : '') + '</ul>' +
+          '<p>The charger stopped reporting right after being in use. The car may have left, but it can\'t be confirmed.</p>');
+
+        if (sig === 'go' || sig === 'stop') setText(R.meta, countsText(s.counts));
+        else if (sig === 'wait') setText(R.meta, 'Contacting ChargePoint…');
+        // caution: meta + err are time-dependent, set in clock()
+
+        setText(R.last, v === 'error' && s.error && s.lastAttempt
+          ? 'Last attempt ' + api.fmtTimeSec(s.lastAttempt) + ' failed'
+          : s.lastOk ? 'Last checked ' + api.fmtTimeSec(s.lastOk) : 'Not checked yet');
+      }
+
+      function chip(p, stale, ref) {
+        const label = stale && p.cat === 'free' ? p.statusLabel + ' as of ' + api.fmtTime(s.lastOk) : p.statusLabel;
+        const bits = [api.fmtFor(p.since, p.sinceExact, ref)].filter(Boolean);
+        if (p.cat !== 'free' && p.lastFree) bits.push('last free ' + api.fmtTime(p.lastFree));
+        return '<li class="sg-chip k-' + esc(p.cat) + (p.maybeFree ? ' k-maybe' : '') + '"><i class="sg-g" aria-hidden="true"></i>' +
+          '<span class="sg-ct"><span class="sg-c1"><b><span class="sg-sr">' + esc(p.label) + ': </span><span aria-hidden="true">' + esc(p.short) + '</span></b>' +
+          esc(label) + (p.maybeFree ? ' <em class="sg-mbm">Maybe free</em>' : '') + '</span>' +
+          '<small>' + esc(bits.join(' · ')) + '</small></span></li>';
+      }
+
+      function row(st, stale, ref) {
+        const f = st.ports.filter(p => p.cat === 'free').length;
+        const cls = (f ? ' sg-has-free' : '') + (st.ports.some(p => p.maybeFree) ? ' sg-has-maybe' : '');
+        return '<tr class="sg-row' + cls + '"><td class="sg-no">' + esc(st.num) + '</td>' +
+          '<td class="sg-sn"><span class="sg-nm">' + esc(st.name) + '</span>' + (st.paid ? '' : '<span class="sg-fee">No fee</span>') +
+          '<span class="sg-ad">' + esc(st.address) + '</span></td>' +
+          '<td class="sg-pc"><ul class="sg-ports">' + st.ports.map(p => chip(p, stale, ref)).join('') + '</ul></td>' +
+          '<td class="sg-fr">' + f + '<span class="sg-of">/' + st.ports.length + '</span></td></tr>';
+      }
+
+      function renderStations() {
+        const stale = s.verdict === 'error';
+        const asOf = s.lastOk ? ' · as of ' + api.fmtTimeSec(s.lastOk) : '';
+        setText(R.stsum, s.stations.length ? countsText(s.counts) + asOf : '');
+        R.stale.hidden = !(stale && s.lastOk);
+        setHTML(R.stale, R.stale.hidden ? '' : '<b>Stale</b>Port data as of ' + esc(api.fmtTimeSec(s.lastOk)) + '. Ports may have changed since.');
+        const ref = stale && s.lastOk ? s.lastOk : Date.now();
+        setHTML(R.rows, s.stations.length ? s.stations.map(st => row(st, stale, ref)).join('')
+          : '<tr><td class="sg-empty" colspan="4">' + (s.verdict === 'error' ? 'No station data yet.' : 'Waiting for the first check…') + '</td></tr>');
+      }
+
+      function evRow(e) {
+        return '<li class="sg-ev k-' + esc(e.kind) + '"><time>' + esc(api.fmtTime(e.t)) + '</time>' +
+          '<span class="sg-ev-k">' + esc(KIND[e.kind] || 'Change') + '</span>' +
+          '<span class="sg-ev-w">' + esc(e.station) + ' · ' + esc(e.port) + '</span>' +
+          '<span class="sg-ev-s">' + esc(e.fromLabel) + ' → ' + esc(e.toLabel) + '</span>' +
+          (e.gap ? '<span class="sg-ev-note">Changed while the page was closed (' + esc(api.fmtTime(e.prevT)) + '–' + esc(api.fmtTime(e.t)) + ')</span>' : '') +
+          (e.preview ? '<span class="sg-ev-note">Preview only, not logged</span>' : '') + '</li>';
+      }
+
+      function renderEvents() {
+        const ev = s.events || [];
+        setHTML(R.events, ev.length ? ev.slice(0, shown).map(evRow).join('') : '<li class="sg-ev-empty">' + EMPTY_EVENTS + '</li>');
+        R.more.hidden = ev.length <= shown;
+        if (!R.more.hidden) setText(R.more, 'Show more (' + (ev.length - shown) + ' older)');
+      }
+
+      // Everything that changes with the clock: countdown, ring, data age.
+      function clock() {
+        if (!s) return;
+        const now = Date.now();
+        const left = s.nextAt ? Math.max(0, s.nextAt - now) : 0;
+        const sec = Math.ceil(left / 1000);
+        setText(R.next, s.checking ? (sig === 'caution' ? 'Retrying now…' : 'Checking now…')
+          : !s.nextAt ? '' : !sec ? 'Next check due now'
+          : CD[sig] + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'));
+        const off = String(s.checking || !s.nextAt ? 100 : 100 * (1 - left / s.interval));
+        for (const c of progs) c.style.strokeDashoffset = off;
+        if (sig === 'caution') {
+          setText(R.err, s.error ? 'Last check failed: ' + s.error
+            : s.lastOk ? 'Data is ' + api.fmtDuration(now - s.lastOk) + ' old.' : 'No data yet.');
+          setText(R.meta, s.lastOk
+            ? 'Not showing availability from old data. Last good check ' + api.fmtTimeSec(s.lastOk) + ', ' + api.fmtAgo(s.lastOk, now) + '.'
+            : 'No station data yet.');
+        }
+      }
+
+      for (const b of toggles) b.addEventListener('click', () => api.setSetting(b.dataset.k, !(s && s.settings[b.dataset.k])));
+      R.settings.addEventListener('click', () => api.openSettings());
+      R.now.addEventListener('click', () => api.checkNow());
+      R.more.addEventListener('click', () => {
+        shown += STEP;
+        renderEvents();
+        if (R.more.hidden) R.events.focus(); // keep focus in the panel when the button disappears
+      });
+      window.addEventListener('resize', fit);
+      const timer = setInterval(clock, 1000);
+
+      return {
+        update(state) {
+          s = state;
+          renderAlerts();
+          renderHero();
+          renderStations();
+          renderEvents();
+          clock();
+        },
+        unmount() {
+          clearInterval(timer);
+          window.removeEventListener('resize', fit);
+        },
+      };
+    },
+  });
+})();
+
+/* ---- layout: glance ---- */
+/* Glance Board: calm paper-and-ink overview. Verdict banner, station tiles with labelled port pills,
+   Activity column. Pure presentation; see LAYOUT_CONTRACT.md. */
+(function () {
+  'use strict';
+  const PAGE = 15;
+  const PILL = { free: 'k-free', in_use: 'k-use', unknown: 'k-unk', broken: 'k-off' };
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  const SKELETON = `
+<div class="gl-wrap" aria-live="off">
+  <header class="gl-mast">
+    <p class="gl-brand"><b>River Oaks chargers</b><span>VTA park &amp; ride · 3331 N 1st St, San Jose</span></p>
+    <div class="gl-tools">
+      <label class="gl-alert"><input type="checkbox" class="gl-alert-in"> Alert me when a port frees up</label>
+      <button type="button" class="gl-btn gl-settings">Settings</button>
+    </div>
+  </header>
+  <p class="gl-hint" hidden>Tap anywhere to enable alert sound.</p>
+
+  <section class="gl-verdict v-loading" aria-labelledby="gl-vh">
+    <div class="gl-vtop">
+      <div aria-live="polite" aria-atomic="true">
+        <h1 id="gl-vh" class="gl-vh"><span class="gl-vtext">Checking…</span></h1>
+        <p class="gl-counts"></p>
+        <p class="gl-where"></p>
+      </div>
+      <div class="gl-clock">
+        <p class="gl-clk-a"></p>
+        <p class="gl-clk-b"></p>
+        <button type="button" class="gl-btn gl-check">Check now</button>
+      </div>
+    </div>
+    <div class="gl-maybe" aria-live="polite" hidden>
+      <p class="gl-mhead"><span class="gl-mb">Maybe free</span> <span class="gl-mnote"></span></p>
+      <ul class="gl-mlist"></ul>
+    </div>
+  </section>
+
+  <div class="gl-body">
+    <div class="gl-stations">
+      <div class="gl-sec">
+        <h2>12 stations · 26 ports</h2>
+        <ul class="gl-legend" aria-label="Legend">
+          <li><span class="gl-pill k-free"><i class="gl-mk"></i>Free</span><span class="gl-d">plug in now</span></li>
+          <li><span class="gl-pill k-use"><i class="gl-mk"></i>In use</span><span class="gl-d">someone is charging</span></li>
+          <li><span class="gl-pill k-unk"><i class="gl-mk"></i>Unknown</span><span class="gl-d">not reporting</span></li>
+          <li><span class="gl-pill k-maybe"><i class="gl-mk"></i>Unknown</span><span class="gl-mb">Maybe free</span><span class="gl-d">was in use, then stopped reporting</span></li>
+          <li><span class="gl-pill k-off"><i class="gl-mk"></i>Offline</span><span class="gl-d">needs repair or out of service</span></li>
+        </ul>
+      </div>
+      <p class="gl-stale" hidden></p>
+      <div class="gl-grid"></div>
+      <p class="gl-foot">Re-checked every 30 s while this page is open.</p>
+    </div>
+    <aside class="gl-act" aria-labelledby="gl-act-h">
+      <h2 id="gl-act-h">Activity</h2>
+      <ol class="gl-evs" tabindex="-1"></ol>
+      <button type="button" class="gl-btn gl-more" hidden>Show more</button>
+    </aside>
+  </div>
+</div>`;
+
+  CPW.registerLayout({
+    id: 'glance',
+    name: 'Glance Board',
+    description: 'Calm overview: a verdict banner, every station as a tile with labelled ports, and recent changes alongside.',
+    theme: 'light',
+    mount(root, api) {
+      root.innerHTML = SKELETON;
+      const q = sel => root.querySelector(sel);
+      const el = {
+        verdict: q('.gl-verdict'), vtext: q('.gl-vtext'), counts: q('.gl-counts'), where: q('.gl-where'),
+        clkA: q('.gl-clk-a'), clkB: q('.gl-clk-b'), check: q('.gl-check'), settings: q('.gl-settings'),
+        alert: q('.gl-alert-in'), hint: q('.gl-hint'), maybe: q('.gl-maybe'), mnote: q('.gl-mnote'),
+        mlist: q('.gl-mlist'), stale: q('.gl-stale'), grid: q('.gl-grid'), evs: q('.gl-evs'), more: q('.gl-more'),
+      };
+      let s = null, shown = PAGE;
+      // Only touch the DOM when content changes: keeps live regions quiet and avoids churn.
+      const setText = (node, txt) => { if (node.textContent !== txt) node.textContent = txt; };
+      const setHTML = (node, html) => { if (node._gl !== html) { node.innerHTML = html; node._gl = html; } };
+
+      el.check.addEventListener('click', () => api.checkNow());
+      el.settings.addEventListener('click', () => api.openSettings());
+      el.alert.addEventListener('change', e => api.setSetting('alertFree', e.target.checked));
+      el.more.addEventListener('click', () => { shown += PAGE; if (s) renderActivity(); });
+
+      function port(p, live, ref) {
+        const was = p.cat === 'free' && !live; // never show "Free" unless the verdict is free
+        const cls = was ? 'k-was' : p.maybeFree ? 'k-maybe' : (PILL[p.cat] || 'k-off');
+        const meta = [];
+        const dur = api.fmtFor(p.since, p.sinceExact, ref);
+        if (dur) meta.push(dur);
+        if (p.lastFree && p.cat !== 'free') meta.push('last free ' + api.fmtTime(p.lastFree));
+        return `<li class="gl-port"><span class="gl-cap">${esc(p.label)}</span>` +
+          `<span class="gl-prow"><span class="gl-pill ${cls}"><i class="gl-mk" aria-hidden="true"></i>${esc(was ? 'Was free' : p.statusLabel)}</span>` +
+          (p.maybeFree ? '<span class="gl-mb">Maybe free</span>' : '') + '</span>' +
+          (meta.length ? `<span class="gl-pmeta">${esc(meta.join(' · '))}</span>` : '') + '</li>';
+      }
+
+      function tile(st, live, err, ref) {
+        const nFree = live ? st.ports.filter(p => p.cat === 'free').length : 0;
+        const tags = (nFree ? `<span class="gl-tag t-free">${nFree} free</span>` : '') +
+          (st.paid ? '' : '<span class="gl-tag">No fee</span>') +
+          (err && s.lastOk ? `<span class="gl-tag t-asof">as of ${esc(api.fmtTime(s.lastOk))}</span>` : '');
+        return `<article class="gl-tile${nFree ? ' is-free' : ''}">` +
+          `<div class="gl-bay" aria-hidden="true">${esc(st.num)}</div>` +
+          `<div class="gl-meta"><h3>${esc(st.fullName || st.name)}</h3><p>${esc(st.address)}</p>` +
+          (tags ? `<div class="gl-tags">${tags}</div>` : '') + '</div>' +
+          `<ul class="gl-ports">${st.ports.map(p => port(p, live, ref)).join('')}</ul></article>`;
+      }
+
+      function event(e) {
+        const kind = e.kind === 'free' || e.kind === 'maybe' ? e.kind : 'change';
+        const word = kind === 'free' ? 'Free' : kind === 'maybe' ? 'Maybe free' : '';
+        return `<li class="gl-ev e-${kind}"><time>${esc(api.fmtTime(e.t))}</time><div>` +
+          `<b>${esc(e.station + ' · ' + e.port)}</b>${word ? ` <span class="gl-ek">${word}</span>` : ''}` +
+          `<span class="gl-eline">${esc(e.fromLabel + ' → ' + e.toLabel)}</span>` +
+          (e.gap ? `<small>Changed while the page was closed (${esc(api.fmtTime(e.prevT) + '–' + api.fmtTime(e.t))})</small>` : '') +
+          (e.preview ? '<small>Preview, not live</small>' : '') + '</div></li>';
+      }
+
+      function renderActivity() {
+        const evs = s.events || [];
+        setHTML(el.evs, evs.length ? evs.slice(0, shown).map(event).join('')
+          : '<li class="gl-ev-empty">No changes seen yet. Changes appear here as they happen while this page is open.</li>');
+        const hide = evs.length <= shown;
+        if (hide && document.activeElement === el.more) el.evs.focus(); // don't drop focus to <body>
+        el.more.hidden = hide;
+        if (!hide) setText(el.more, 'Show more (' + (evs.length - shown) + ' older)');
+      }
+
+      function tick() {
+        if (!s) return;
+        const now = Date.now();
+        const err = s.verdict === 'error';
+        setText(el.clkA, s.lastOk
+          ? (err ? 'Last good check ' : 'Checked ') + api.fmtTimeSec(s.lastOk) + ' · ' + api.fmtAgo(s.lastOk, now)
+          : (err ? 'No successful check yet' : 'Not checked yet'));
+        setText(el.clkB, s.checking || !s.nextAt ? 'Checking…'
+          : (s.error ? 'Retry in ' : 'Next check in ') + Math.max(0, Math.ceil((s.nextAt - now) / 1000)) + ' s');
+      }
+
+      function render() {
+        const v = s.verdict, c = s.counts, now = Date.now();
+        const live = v === 'free', err = v === 'error';
+        const asOf = s.lastOk ? api.fmtTime(s.lastOk) : '';
+        const countLine = `${c.free} of ${c.total} free · ${c.in_use} in use · ${c.unknown} unknown · ${c.broken} offline`;
+        let head, counts, where = '';
+        if (live) {
+          head = 'CHARGER AVAILABLE'; counts = countLine;
+          where = 'Free now: ' + s.freePorts.map(p => p.station.name + ' · ' + p.label).join(', ');
+        } else if (v === 'none') {
+          head = 'No chargers free'; counts = countLine;
+        } else if (err) {
+          head = 'Status unknown';
+          counts = s.error || (s.lastOk ? 'The data is ' + api.fmtDuration(now - s.lastOk) + ' old.' : 'No data yet.');
+          where = 'Nothing is confirmed free.' + (s.lastOk ? ' Stations below are as of ' + asOf + '.' : '');
+        } else {
+          head = 'Checking…'; counts = 'Getting the latest status from ChargePoint.';
+        }
+        el.verdict.className = 'gl-verdict v-' + v;
+        setText(el.vtext, head); setText(el.counts, counts); setText(el.where, where);
+
+        const mp = s.maybePorts || [];
+        el.maybe.hidden = !mp.length;
+        setText(el.mnote, 'Went from In use to Unknown. The car may have left, but the charger stopped reporting, so it can\'t be confirmed.' +
+          (err && asOf ? ' (as of ' + asOf + ')' : ''));
+        setHTML(el.mlist, mp.map(p => `<li><b>${esc(p.station.name + ' · ' + p.label)}</b> — ` +
+          `${esc((api.CAT_LABEL[p.prevCat] || 'In use') + ' → ' + p.statusLabel)} ${p.sinceExact ? 'at' : 'by'} ${esc(api.fmtTime(p.since))}</li>`).join(''));
+
+        el.alert.checked = !!(s.settings && s.settings.alertFree);
+        el.hint.hidden = s.sound !== 'blocked';
+
+        el.stale.hidden = !(err && s.lastOk);
+        setText(el.stale, `Port data as of ${asOf}. It may be out of date; ports that were free then are marked "Was free" and may be taken now.`);
+        const ref = err && s.lastOk ? s.lastOk : now; // durations as of the data, not as of now
+        setHTML(el.grid, s.stations.length ? s.stations.map(st => tile(st, live, err, ref)).join('')
+          : `<p class="gl-empty">${err ? 'No station data yet. Retrying automatically.' : 'Waiting for the first check…'}</p>`);
+
+        renderActivity();
+        tick();
+      }
+
+      const timer = setInterval(tick, 1000);
+      return {
+        update(state) { s = state; render(); },
+        unmount() { clearInterval(timer); },
+      };
+    },
+  });
+})();
+
+/* ---- layout: timeline ---- */
+/* Layout "timeline": departure board with a per-port history strip (one cell per real check). */
+(function () {
+  'use strict';
+  const N = 40;              // history cells per strip
+  const GAP_MS = 90000;      // consecutive checks further apart than this => page was closed
+  const ACT_N = 15;          // activity rows before "Show more"
+  const SEGS = 30;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad2 = n => String(n).padStart(2, '0');
+  const CELL = { free: 'x-free', in_use: 'x-use', unknown: 'x-unk', broken: 'x-off', fail: 'x-fail' };
+  const WORD = { free: 'free', in_use: 'in use', unknown: 'unknown', broken: 'offline', fail: 'check failed' };
+  const KIND = { free: 'Free', maybe: 'Maybe', change: 'Change' };
+
+  // Last N history entries plus a gap slot wherever two checks are > 90 s apart; trimmed to N slots.
+  function slots(h) {
+    h = h || [];
+    const out = [];
+    for (let i = Math.max(0, h.length - N); i < h.length; i++) {
+      if (i > 0 && h[i][0] - h[i - 1][0] > GAP_MS) out.push({ gap: true, a: h[i - 1][0], b: h[i][0] });
+      out.push({ t: h[i][0], c: h[i][1] });
+    }
+    return out.slice(-N);
+  }
+
+  const SKELETON = `
+<div class="tl-wrap" aria-live="off">
+  <header class="tl-top">
+    <div><span class="tl-k">Watching</span>&ensp;VTA River Oaks P&amp;R &middot; 3331 N 1st St, San Jose</div>
+    <div class="tl-topr"><time class="tl-clock"></time><button type="button" class="tl-btn tl-settings">Settings</button></div>
+  </header>
+
+  <section class="tl-verdict" aria-live="polite" aria-atomic="true">
+    <h1 class="tl-vh"></h1>
+    <p class="tl-vcount"></p>
+    <p class="tl-vnote"></p>
+  </section>
+  <div class="tl-maybe" aria-live="polite" hidden></div>
+
+  <div class="tl-cad">
+    <div><span class="tl-k tl-lastk">Last check</span>&ensp;<span class="tl-lastt"></span> <span class="tl-ago tl-lastago"></span></div>
+    <div><span class="tl-k tl-nextk">Next check</span> <span class="tl-segs" aria-hidden="true"></span> <span class="tl-nexts"></span></div>
+    <button type="button" class="tl-btn tl-check">Check now</button>
+    <p class="tl-hint" hidden>Tap anywhere to enable alert sound</p>
+  </div>
+
+  <div class="tl-legend">
+    <span>Each cell = one check, oldest left &rarr; now right.</span>
+    <span><i class="tl-sw x-free"></i>Free</span>
+    <span><i class="tl-sw x-use"></i>In use</span>
+    <span><i class="tl-sw x-unk"></i>Unknown</span>
+    <span><i class="tl-sw x-off"></i>Offline</span>
+    <span><i class="tl-sw x-fail"></i>Check failed</span>
+    <span><i class="tl-sw x-gap"></i>Page was closed</span>
+  </div>
+
+  <div class="tl-board">
+    <div class="tl-bh" aria-hidden="true">
+      <span>STATION</span>
+      <div class="tl-bhp"><span>PORT</span><span>STATUS</span><span class="tl-axis"><span>OLDER</span><b>NOW</b></span><span class="tl-r">FOR</span></div>
+      <span class="tl-r">LAST FREE</span>
+    </div>
+    <p class="tl-stale-note" hidden></p>
+    <div class="tl-rows"></div>
+  </div>
+
+  <section class="tl-act" aria-labelledby="tl-act-h">
+    <h2 id="tl-act-h">Activity</h2>
+    <p class="tl-act-empty" hidden>No changes seen yet. Changes appear here as they happen while this page is open.</p>
+    <ol class="tl-act-list"></ol>
+    <button type="button" class="tl-btn tl-more" aria-expanded="false" hidden></button>
+  </section>
+</div>`;
+
+  CPW.registerLayout({
+    id: 'timeline',
+    name: 'Lot Timeline',
+    description: 'Departure board with each port\'s recent history, oldest to now.',
+    theme: 'dark',
+    mount(root, api) {
+      root.innerHTML = SKELETON;
+      const q = sel => root.querySelector(sel);
+      const el = {
+        clock: q('.tl-clock'), verdict: q('.tl-verdict'), vh: q('.tl-vh'), vcount: q('.tl-vcount'), vnote: q('.tl-vnote'),
+        maybe: q('.tl-maybe'), lastK: q('.tl-lastk'), lastT: q('.tl-lastt'), lastAgo: q('.tl-lastago'),
+        nextK: q('.tl-nextk'), segs: q('.tl-segs'), nextS: q('.tl-nexts'), check: q('.tl-check'), hint: q('.tl-hint'),
+        board: q('.tl-board'), staleNote: q('.tl-stale-note'), rows: q('.tl-rows'),
+        actEmpty: q('.tl-act-empty'), actList: q('.tl-act-list'), more: q('.tl-more'),
+      };
+      const segs = Array.from({ length: SEGS }, () => el.segs.appendChild(document.createElement('i')));
+      let S = null, showAll = false, rowsHtml = '', actHtml = '';
+
+      q('.tl-settings').addEventListener('click', () => api.openSettings());
+      el.check.addEventListener('click', () => api.checkNow());
+      el.more.addEventListener('click', () => { showAll = !showAll; renderActivity(); });
+
+      const fmtT = t => esc(api.fmtTime(t));
+      const counts = c => `${c.free} of ${c.total} free · ${c.in_use} in use · ${c.unknown} unknown · ${c.broken} offline`;
+
+      function strip(p) {
+        const sl = slots(p.history);
+        const n = {};
+        let gaps = 0;
+        const cells = sl.map((s, i) => {
+          const pos = i === 0 ? ` style="grid-column-start:${N - sl.length + 1}"` : ''; // right-align: now is at the right edge
+          if (s.gap) { gaps++; return `<i class="x-gap"${pos} title="Page closed ${fmtT(s.a)}–${fmtT(s.b)}"></i>`; }
+          n[s.c] = (n[s.c] || 0) + 1;
+          return `<i class="${CELL[s.c] || 'x-off'}"${pos} title="${esc(api.fmtTimeSec(s.t) + ' ' + (WORD[s.c] || s.c))}"></i>`;
+        }).join('');
+        const checks = sl.length - gaps;
+        const sum = Object.keys(n).map(k => n[k] + ' ' + (WORD[k] || k)).join(', ');
+        const label = checks ? `Last ${checks} checks: ${sum}${gaps ? `; ${gaps} gap${gaps > 1 ? 's' : ''} while the page was closed` : ''}` : 'No history yet';
+        return `<div class="tl-strip" role="img" aria-label="${esc(label)}">${cells}</div>`;
+      }
+
+      function portLine(p, live) {
+        const free = p.cat === 'free';
+        const k = free && !live ? 'stale' : (CELL[p.cat] ? p.cat : 'broken');
+        const label = free && !live ? 'Was free' : p.statusLabel;
+        const since = p.since ? `<span data-since="${+p.since}" data-exact="${p.sinceExact ? 1 : 0}"></span>` : '';
+        const lf = !free && p.lastFree ? `<span>last free ${fmtT(p.lastFree)}</span>` : '';
+        return `<div class="tl-pl k-${k}${p.maybeFree ? ' is-maybe' : ''}">` +
+          `<span class="tl-pn"><span aria-hidden="true">${esc(p.short)}</span><span class="tl-sr">${esc(p.label)}</span></span>` +
+          `<div class="tl-pm"><span class="tl-st"><span class="tl-stl"><i class="tl-sw ${CELL[p.cat] || 'x-off'}"></i>${esc(label)}</span>` +
+          (p.maybeFree ? '<span class="tl-mf">Maybe free</span>' : '') + `</span>` +
+          `<span class="tl-for">${since}${lf}</span></div>${strip(p)}</div>`;
+      }
+
+      function stationRow(st, live) {
+        const freeNow = live && st.ports.some(p => p.cat === 'free');
+        const maybe = st.ports.some(p => p.maybeFree);
+        const lastFree = Math.max(0, ...st.ports.map(p => p.lastFree || 0));
+        const lf = freeNow ? '<span class="tl-v tl-now">NOW</span>'
+          : lastFree ? `<span class="tl-v">${fmtT(lastFree)}</span><span class="tl-ago" data-ago="${+lastFree}"></span>`
+          : '<span class="tl-v">&mdash;</span><span class="tl-ago">not seen free</span>';
+        return `<section class="tl-stn${freeNow ? ' has-free' : maybe ? ' has-maybe' : ''}" aria-label="${esc(st.name)}">` +
+          `<div class="tl-sid"><span class="tl-no" aria-hidden="true">${pad2(st.num)}</span><div>` +
+          `<div class="tl-nm">${esc(st.name)}</div>` +
+          `<div class="tl-meta">${esc(st.address)}${st.kw ? ' · ' + esc(st.kw) + ' kW' : ''} · ${st.paid ? 'paid' : '<span class="tl-nofee">no fee</span>'}</div></div></div>` +
+          `<div class="tl-plist">${st.ports.map(p => portLine(p, live)).join('')}</div>` +
+          `<div class="tl-lf"><span class="tl-k tl-lfk">Last free</span>${lf}</div></section>`;
+      }
+
+      function renderVerdict(live) {
+        const c = S.counts;
+        let cls = 'v-none', h, count = '', note = '';
+        if (S.verdict === 'free') {
+          cls = 'v-free'; h = 'Charger available'; count = counts(c);
+          const by = new Map();
+          for (const p of S.freePorts) { const k = p.station.name; by.set(k, (by.get(k) || []).concat(p.label)); }
+          note = 'Free now: ' + [...by].map(([s, ps]) => esc(s) + ' · ' + esc(ps.join(', '))).join(' / ');
+        } else if (S.verdict === 'none') {
+          h = 'No chargers free'; count = counts(c);
+          let best = null;
+          for (const st of S.stations) for (const p of st.ports) if (p.lastFree && (!best || p.lastFree > best.lastFree)) best = p;
+          note = best ? `Last port seen free: ${esc(best.station.name)} · ${esc(best.label)} at ${fmtT(best.lastFree)} (<span data-ago="${+best.lastFree}"></span>).`
+            : 'No port has been seen free yet.';
+        } else if (S.verdict === 'error') {
+          cls = 'v-fail'; h = 'Status unknown'; count = 'Can’t confirm any free port right now.';
+          const parts = [];
+          if (S.error) parts.push('Last check failed: ' + esc(S.error) + '.');
+          if (S.lastOk) parts.push(`Board shows data as of ${esc(api.fmtTimeSec(S.lastOk))} (<span data-ago="${+S.lastOk}"></span>) and is not live. Last known: ${counts(c)}.`);
+          else parts.push('No data received yet.');
+          note = parts.join(' ');
+        } else {
+          cls = 'v-load'; h = 'Checking…'; note = 'Getting the first status from ChargePoint.';
+        }
+        el.verdict.className = 'tl-verdict ' + cls;
+        el.vh.textContent = h;
+        el.vcount.textContent = count;
+        el.vnote.innerHTML = note;
+        el.board.classList.toggle('tl-stale', !live && !!S.stations.length);
+
+        const mp = S.maybePorts || [];
+        el.maybe.hidden = !mp.length;
+        el.maybe.innerHTML = !mp.length ? '' : '<span class="tl-k">Maybe free</span><ul>' + mp.map(p =>
+          `<li>${esc(p.station.name)} · ${esc(p.label)} — ${esc(api.CAT_LABEL[p.prevCat] || 'In use')} → ${esc(p.statusLabel)} ${p.sinceExact ? 'at' : 'by'} ${fmtT(p.since)}</li>`).join('') +
+          `</ul><p>The charger stopped reporting after a car was charging. It may have left; not confirmed.${live ? '' : ' Not live data.'}</p>`;
+      }
+
+      function renderActivity() {
+        const ev = S.events || [];
+        const today = new Date().toDateString();
+        const when = t => (new Date(t).toDateString() === today ? '' : esc(new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })) + ' ') + fmtT(t);
+        const html = (showAll ? ev : ev.slice(0, ACT_N)).map(e => {
+          const kind = KIND[e.kind] ? e.kind : 'change';
+          return `<li class="tl-ev e-${kind}"><time>${when(e.t)}</time><span class="tl-evk">${KIND[kind]}</span>` +
+            `<span class="tl-evw">${esc(e.station)} · ${esc(e.port)}</span>` +
+            `<span class="tl-evc">${esc(e.fromLabel)} → ${esc(e.toLabel)}` +
+            (e.gap ? ` <small>changed while the page was closed (${fmtT(e.prevT)}–${fmtT(e.t)})</small>` : '') +
+            (e.preview ? ' <small>preview</small>' : '') + '</span></li>';
+        }).join('');
+        if (html !== actHtml) el.actList.innerHTML = actHtml = html;
+        el.actEmpty.hidden = ev.length > 0;
+        el.more.hidden = ev.length <= ACT_N;
+        el.more.textContent = showAll ? 'Show fewer' : `Show more (${ev.length - ACT_N} older)`;
+        el.more.setAttribute('aria-expanded', String(showAll));
+      }
+
+      function tick() {
+        const now = Date.now();
+        el.clock.textContent = api.fmtTimeSec(now);
+        if (!S) return;
+        const total = Math.round((S.interval || 30000) / 1000);
+        const left = S.nextAt ? Math.max(0, Math.ceil((S.nextAt - now) / 1000)) : total;
+        el.nextS.textContent = S.checking ? 'Checking…' : S.nextAt ? left + ' s' : '—';
+        const on = S.checking ? SEGS : Math.round(SEGS * (1 - left / total));
+        segs.forEach((s, i) => s.classList.toggle('on', i < on));
+        for (const e of root.querySelectorAll('[data-ago]')) e.textContent = api.fmtAgo(+e.dataset.ago, now);
+        for (const e of root.querySelectorAll('[data-since]')) {
+          e.textContent = api.fmtFor(+e.dataset.since, e.dataset.exact === '1', now);
+        }
+      }
+
+      function update(state) {
+        S = state;
+        const live = S.verdict === 'free' || S.verdict === 'none';
+        renderVerdict(live);
+
+        el.lastK.textContent = live ? 'Last check' : 'Last good check';
+        el.lastT.textContent = S.lastOk ? api.fmtTimeSec(S.lastOk) : '—';
+        if (S.lastOk) el.lastAgo.dataset.ago = S.lastOk; else { delete el.lastAgo.dataset.ago; el.lastAgo.textContent = ''; }
+        el.nextK.textContent = S.verdict === 'error' ? 'Retry in' : 'Next check';
+        el.check.textContent = S.checking ? 'Checking…' : 'Check now';
+        el.hint.hidden = S.sound !== 'blocked';
+
+        el.staleNote.hidden = live || !S.lastOk;
+        el.staleNote.textContent = el.staleNote.hidden ? '' : `NOT LIVE — port data as of ${api.fmtTimeSec(S.lastOk)}. Do not rely on it.`;
+        const html = S.stations.length ? S.stations.map(st => stationRow(st, live)).join('')
+          : `<p class="tl-empty">${S.verdict === 'loading' ? 'Waiting for the first check…' : 'No port data yet.'}</p>`;
+        if (html !== rowsHtml) el.rows.innerHTML = rowsHtml = html;
+
+        renderActivity();
+        tick();
+      }
+
+      tick();
+      const timer = setInterval(tick, 1000);
+      return { update, unmount() { clearInterval(timer); } };
+    },
+  });
+})();
+
+</script>
+<script>
+/* Shell: mounts the chosen layout, wires the settings dialog and preview bar. */
+(function () {
+  'use strict';
+  const ORDER = ['signal', 'glance', 'timeline'];
+  const app = document.getElementById('app');
+  const dlg = document.getElementById('settings');
+  const $ = id => document.getElementById(id);
+  const PREVIEW_NAMES = { one: '1 free', several: 'Several free', maybe: 'Maybe free', failed: 'Check failed' };
+  let current = null, currentId = null, unsub = null;
+
+  const api = {
+    checkNow: () => CPW.checkNow(),
+    openSettings: () => openSettings(),
+    setSetting: (k, v) => CPW.setSetting(k, v),
+    fmtTime: CPW.fmtTime, fmtTimeSec: CPW.fmtTimeSec, fmtAgo: CPW.fmtAgo, fmtDuration: CPW.fmtDuration,
+    CAT_LABEL: CPW.CAT_LABEL,
+    // "for 14 min" when the start of this status was seen; "for 14+ min" when it was already
+    // in this status on the first check; '' when that is under a minute (nothing useful to say).
+    fmtFor(since, exact, now) {
+      if (!since) return '';
+      const ms = (now || Date.now()) - since;
+      if (exact) return 'for ' + CPW.fmtDuration(ms);
+      return ms < 60000 ? '' : 'for ' + CPW.fmtDuration(ms).replace(/ min$/, '+ min').replace(/^(\d+ h) 0 min$/, '$1+');
+    },
+  };
+
+  function mount(id) {
+    const defs = CPW.layouts;
+    if (!defs[id]) id = ORDER.find(k => defs[k]) || Object.keys(defs)[0];
+    if (id === currentId) return;
+    if (current && current.unmount) { try { current.unmount(); } catch (e) { console.error(e); } }
+    if (currentId) document.body.classList.remove('lay-' + currentId);
+    app.replaceChildren();
+    currentId = id;
+    document.body.classList.add('lay-' + id);
+    document.documentElement.dataset.theme = defs[id].theme || 'dark';
+    current = defs[id].mount(app, api) || {};
+    current.update && current.update(CPW.getState());
+  }
+
+  function renderLayoutChoices(s) {
+    const box = $('layout-choices');
+    if (!box.childElementCount) {
+      for (const id of ORDER) {
+        const d = CPW.layouts[id]; if (!d) continue;
+        const lab = document.createElement('label'); lab.className = 'cpw-choice';
+        lab.innerHTML = '<input type="radio" name="cpw-layout"><span><b></b><small></small></span>';
+        const inp = lab.querySelector('input'); inp.value = id;
+        lab.querySelector('b').textContent = d.name + (id === 'signal' ? ' (default)' : '');
+        lab.querySelector('small').textContent = d.description || '';
+        inp.addEventListener('change', () => CPW.setSetting('layout', id));
+        box.appendChild(lab);
+      }
+    }
+    for (const inp of box.querySelectorAll('input')) inp.checked = inp.value === s.settings.layout;
+  }
+
+  function renderSettings(s) {
+    renderLayoutChoices(s);
+    $('alert-free').checked = !!s.settings.alertFree;
+    $('alert-maybe').checked = !!s.settings.alertMaybe;
+    const notes = [];
+    if (s.settings.alertFree || s.settings.alertMaybe) {
+      if (s.sound === 'blocked') notes.push('Sound is waiting for a tap: tap anywhere on the page once so the browser allows it.');
+      if (s.notifications === 'denied') notes.push('Notifications are blocked for this site in your browser settings; you will only hear the chime.');
+      else if (s.notifications === 'unsupported') notes.push('This browser can\'t show notifications from a web page; you will only hear the chime.');
+      else if (s.notifications === 'default') notes.push('Allow notifications when your browser asks, to get alerts while the tab is in the background.');
+    }
+    $('alert-status').textContent = notes.join(' ');
+    for (const b of $('preview-choices').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.preview === s.preview));
+  }
+
+  function openSettings() { renderSettings(CPW.getState()); if (!dlg.open) dlg.showModal(); }
+
+  $('alert-free').addEventListener('change', e => CPW.setSetting('alertFree', e.target.checked));
+  $('alert-maybe').addEventListener('change', e => CPW.setSetting('alertMaybe', e.target.checked));
+  $('test-free').addEventListener('click', () => CPW.testSound('free'));
+  $('test-maybe').addEventListener('click', () => CPW.testSound('maybe'));
+  $('clear-history').addEventListener('click', () => { if (confirm('Clear the saved status history on this device?')) CPW.clearHistory(); });
+  $('preview-choices').addEventListener('click', e => { const b = e.target.closest('button[data-preview]'); if (b) CPW.setPreview(b.dataset.preview); });
+  $('preview-exit').addEventListener('click', () => CPW.setPreview('live'));
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // click on backdrop closes
+
+  unsub = CPW.subscribe(s => {
+    mount(s.settings.layout);
+    const bar = $('preview-bar');
+    bar.hidden = s.preview === 'live';
+    $('preview-name').textContent = PREVIEW_NAMES[s.preview] || '';
+    if (current && current.update) { try { current.update(s); } catch (e) { console.error(e); } }
+    if (dlg.open) renderSettings(s);
+  });
+  CPW.start();
+})();
+
+</script>
+</body>
+</html>
